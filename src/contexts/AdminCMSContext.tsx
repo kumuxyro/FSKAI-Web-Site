@@ -1,0 +1,524 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  AnnouncementItem,
+  AdminEventItem,
+  MediaLibraryItem,
+  ProgramCMSItem,
+  AchievementCMSItem,
+  StoryCMSItem,
+  InstructorCMSItem,
+  LocationCMSItem,
+  FAQCMSItem,
+  HeroBannerCMSItem,
+  HomepageSectionCMSItem,
+  NavMenuCMSItem,
+  SEOSettingsCMS,
+  SiteSettingsCMS,
+  AuditLogItem,
+  ContentStatus,
+} from '../types/admin';
+
+import {
+  INITIAL_ANNOUNCEMENTS,
+  INITIAL_EVENTS,
+  INITIAL_MEDIA,
+  INITIAL_PROGRAMS,
+  INITIAL_ACHIEVEMENTS,
+  INITIAL_STORIES,
+  INITIAL_INSTRUCTORS,
+  INITIAL_LOCATIONS,
+  INITIAL_FAQS,
+  INITIAL_HERO_BANNERS,
+  INITIAL_HOMEPAGE_SECTIONS,
+  INITIAL_NAV_MENU,
+  INITIAL_SEO_SETTINGS,
+  INITIAL_SITE_SETTINGS,
+  INITIAL_AUDIT_LOGS,
+} from '../constants/adminInitialData';
+
+const CMS_STORAGE_KEY_PREFIX = 'fskai_cms_v1_';
+
+function getStorage<T>(key: string, defaultValue: T): T {
+  try {
+    const raw = localStorage.getItem(CMS_STORAGE_KEY_PREFIX + key);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Failed to parse CMS storage for key', key, e);
+  }
+  return defaultValue;
+}
+
+function setStorage<T>(key: string, value: T) {
+  try {
+    localStorage.setItem(CMS_STORAGE_KEY_PREFIX + key, JSON.stringify(value));
+  } catch (e) {
+    console.error('Failed to save CMS storage for key', key, e);
+  }
+}
+
+interface AdminCMSContextType {
+  // Collections
+  announcements: AnnouncementItem[];
+  events: AdminEventItem[];
+  media: MediaLibraryItem[];
+  programs: ProgramCMSItem[];
+  achievements: AchievementCMSItem[];
+  stories: StoryCMSItem[];
+  instructors: InstructorCMSItem[];
+  locations: LocationCMSItem[];
+  faqs: FAQCMSItem[];
+  heroBanners: HeroBannerCMSItem[];
+  homepageSections: HomepageSectionCMSItem[];
+  navMenu: NavMenuCMSItem[];
+  seoSettings: SEOSettingsCMS;
+  siteSettings: SiteSettingsCMS;
+  auditLogs: AuditLogItem[];
+
+  // Announcements CRUD
+  addAnnouncement: (item: Omit<AnnouncementItem, 'id' | 'publishDate'>) => void;
+  updateAnnouncement: (id: string, item: Partial<AnnouncementItem>) => void;
+  deleteAnnouncement: (id: string) => void;
+  bulkDeleteAnnouncements: (ids: string[]) => void;
+  bulkPublishAnnouncements: (ids: string[], status: ContentStatus) => void;
+
+  // Events CRUD
+  addEvent: (item: Omit<AdminEventItem, 'id' | 'registeredCount'>) => void;
+  updateEvent: (id: string, item: Partial<AdminEventItem>) => void;
+  deleteEvent: (id: string) => void;
+  bulkDeleteEvents: (ids: string[]) => void;
+  bulkPublishEvents: (ids: string[], status: ContentStatus) => void;
+
+  // Media CRUD
+  addMedia: (item: Omit<MediaLibraryItem, 'id' | 'uploadedAt'>) => void;
+  deleteMedia: (id: string) => void;
+  bulkDeleteMedia: (ids: string[]) => void;
+
+  // Programs CRUD
+  addProgram: (item: Omit<ProgramCMSItem, 'id'>) => void;
+  updateProgram: (id: string, item: Partial<ProgramCMSItem>) => void;
+  deleteProgram: (id: string) => void;
+
+  // Achievements CRUD
+  addAchievement: (item: Omit<AchievementCMSItem, 'id'>) => void;
+  updateAchievement: (id: string, item: Partial<AchievementCMSItem>) => void;
+  deleteAchievement: (id: string) => void;
+
+  // Stories CRUD
+  addStory: (item: Omit<StoryCMSItem, 'id'>) => void;
+  updateStory: (id: string, item: Partial<StoryCMSItem>) => void;
+  deleteStory: (id: string) => void;
+
+  // Instructors CRUD
+  addInstructor: (item: Omit<InstructorCMSItem, 'id'>) => void;
+  updateInstructor: (id: string, item: Partial<InstructorCMSItem>) => void;
+  deleteInstructor: (id: string) => void;
+
+  // Locations CRUD
+  addLocation: (item: Omit<LocationCMSItem, 'id'>) => void;
+  updateLocation: (id: string, item: Partial<LocationCMSItem>) => void;
+  deleteLocation: (id: string) => void;
+
+  // FAQs CRUD
+  addFAQ: (item: Omit<FAQCMSItem, 'id'>) => void;
+  updateFAQ: (id: string, item: Partial<FAQCMSItem>) => void;
+  deleteFAQ: (id: string) => void;
+
+  // Settings & Structural
+  updateHeroBanners: (banners: HeroBannerCMSItem[]) => void;
+  updateHomepageSections: (sections: HomepageSectionCMSItem[]) => void;
+  updateNavMenu: (nav: NavMenuCMSItem[]) => void;
+  updateSEOSettings: (settings: Partial<SEOSettingsCMS>) => void;
+  updateSiteSettings: (settings: Partial<SiteSettingsCMS>) => void;
+
+  // Reset
+  resetToDefaultData: () => void;
+}
+
+const AdminCMSContext = createContext<AdminCMSContextType | undefined>(undefined);
+
+export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(() =>
+    getStorage('announcements', INITIAL_ANNOUNCEMENTS)
+  );
+  const [events, setEvents] = useState<AdminEventItem[]>(() => getStorage('events', INITIAL_EVENTS));
+  const [media, setMedia] = useState<MediaLibraryItem[]>(() => getStorage('media', INITIAL_MEDIA));
+  const [programs, setPrograms] = useState<ProgramCMSItem[]>(() => getStorage('programs', INITIAL_PROGRAMS));
+  const [achievements, setAchievements] = useState<AchievementCMSItem[]>(() =>
+    getStorage('achievements', INITIAL_ACHIEVEMENTS)
+  );
+  const [stories, setStories] = useState<StoryCMSItem[]>(() => getStorage('stories', INITIAL_STORIES));
+  const [instructors, setInstructors] = useState<InstructorCMSItem[]>(() =>
+    getStorage('instructors', INITIAL_INSTRUCTORS)
+  );
+  const [locations, setLocations] = useState<LocationCMSItem[]>(() => getStorage('locations', INITIAL_LOCATIONS));
+  const [faqs, setFaqs] = useState<FAQCMSItem[]>(() => getStorage('faqs', INITIAL_FAQS));
+  const [heroBanners, setHeroBanners] = useState<HeroBannerCMSItem[]>(() =>
+    getStorage('hero_banners', INITIAL_HERO_BANNERS)
+  );
+  const [homepageSections, setHomepageSections] = useState<HomepageSectionCMSItem[]>(() =>
+    getStorage('homepage_sections', INITIAL_HOMEPAGE_SECTIONS)
+  );
+  const [navMenu, setNavMenu] = useState<NavMenuCMSItem[]>(() => getStorage('nav_menu', INITIAL_NAV_MENU));
+  const [seoSettings, setSeoSettings] = useState<SEOSettingsCMS>(() => getStorage('seo', INITIAL_SEO_SETTINGS));
+  const [siteSettings, setSiteSettings] = useState<SiteSettingsCMS>(() => getStorage('settings', INITIAL_SITE_SETTINGS));
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() => getStorage('logs', INITIAL_AUDIT_LOGS));
+
+  // Sync to local storage
+  useEffect(() => setStorage('announcements', announcements), [announcements]);
+  useEffect(() => setStorage('events', events), [events]);
+  useEffect(() => setStorage('media', media), [media]);
+  useEffect(() => setStorage('programs', programs), [programs]);
+  useEffect(() => setStorage('achievements', achievements), [achievements]);
+  useEffect(() => setStorage('stories', stories), [stories]);
+  useEffect(() => setStorage('instructors', instructors), [instructors]);
+  useEffect(() => setStorage('locations', locations), [locations]);
+  useEffect(() => setStorage('faqs', faqs), [faqs]);
+  useEffect(() => setStorage('hero_banners', heroBanners), [heroBanners]);
+  useEffect(() => setStorage('homepage_sections', homepageSections), [homepageSections]);
+  useEffect(() => setStorage('nav_menu', navMenu), [navMenu]);
+  useEffect(() => setStorage('seo', seoSettings), [seoSettings]);
+  useEffect(() => setStorage('settings', siteSettings), [siteSettings]);
+  useEffect(() => setStorage('logs', auditLogs), [auditLogs]);
+
+  const addAuditLog = (action: AuditLogItem['action'], module: string, targetTitle: string) => {
+    const newLog: AuditLogItem = {
+      id: `log-${Date.now()}`,
+      userName: 'Hanshi Sunil Gavaskar',
+      userRole: 'Super Admin',
+      action,
+      module,
+      targetTitle,
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+    };
+    setAuditLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+  };
+
+  // Announcements
+  const addAnnouncement = (item: Omit<AnnouncementItem, 'id' | 'publishDate'>) => {
+    const newItem: AnnouncementItem = {
+      ...item,
+      id: `ann-${Date.now()}`,
+      publishDate: new Date().toISOString().split('T')[0],
+    };
+    setAnnouncements((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Announcements', newItem.title);
+  };
+
+  const updateAnnouncement = (id: string, item: Partial<AnnouncementItem>) => {
+    setAnnouncements((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, ...item } : a))
+    );
+    addAuditLog('UPDATE', 'Announcements', item.title || id);
+  };
+
+  const deleteAnnouncement = (id: string) => {
+    const target = announcements.find((a) => a.id === id);
+    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+    if (target) addAuditLog('DELETE', 'Announcements', target.title);
+  };
+
+  const bulkDeleteAnnouncements = (ids: string[]) => {
+    setAnnouncements((prev) => prev.filter((a) => !ids.includes(a.id)));
+    addAuditLog('BULK_DELETE', 'Announcements', `${ids.length} Announcement Items`);
+  };
+
+  const bulkPublishAnnouncements = (ids: string[], status: ContentStatus) => {
+    setAnnouncements((prev) =>
+      prev.map((a) => (ids.includes(a.id) ? { ...a, status } : a))
+    );
+    addAuditLog(status === 'published' ? 'PUBLISH' : 'UNPUBLISH', 'Announcements', `${ids.length} Announcement Items`);
+  };
+
+  // Events
+  const addEvent = (item: Omit<AdminEventItem, 'id' | 'registeredCount'>) => {
+    const newItem: AdminEventItem = {
+      ...item,
+      id: `evt-${Date.now()}`,
+      registeredCount: 0,
+    };
+    setEvents((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Events', newItem.title);
+  };
+
+  const updateEvent = (id: string, item: Partial<AdminEventItem>) => {
+    setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...item } : e)));
+    addAuditLog('UPDATE', 'Events', item.title || id);
+  };
+
+  const deleteEvent = (id: string) => {
+    const target = events.find((e) => e.id === id);
+    setEvents((prev) => prev.filter((e) => e.id !== id));
+    if (target) addAuditLog('DELETE', 'Events', target.title);
+  };
+
+  const bulkDeleteEvents = (ids: string[]) => {
+    setEvents((prev) => prev.filter((e) => !ids.includes(e.id)));
+    addAuditLog('BULK_DELETE', 'Events', `${ids.length} Events`);
+  };
+
+  const bulkPublishEvents = (ids: string[], status: ContentStatus) => {
+    setEvents((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, status } : e)));
+    addAuditLog(status === 'published' ? 'PUBLISH' : 'UNPUBLISH', 'Events', `${ids.length} Events`);
+  };
+
+  // Media
+  const addMedia = (item: Omit<MediaLibraryItem, 'id' | 'uploadedAt'>) => {
+    const newItem: MediaLibraryItem = {
+      ...item,
+      id: `med-${Date.now()}`,
+      uploadedAt: new Date().toISOString().split('T')[0],
+    };
+    setMedia((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Media Library', newItem.title);
+  };
+
+  const deleteMedia = (id: string) => {
+    const target = media.find((m) => m.id === id);
+    setMedia((prev) => prev.filter((m) => m.id !== id));
+    if (target) addAuditLog('DELETE', 'Media Library', target.title);
+  };
+
+  const bulkDeleteMedia = (ids: string[]) => {
+    setMedia((prev) => prev.filter((m) => !ids.includes(m.id)));
+    addAuditLog('BULK_DELETE', 'Media Library', `${ids.length} Media Assets`);
+  };
+
+  // Programs
+  const addProgram = (item: Omit<ProgramCMSItem, 'id'>) => {
+    const newItem: ProgramCMSItem = { ...item, id: `prog-${Date.now()}` };
+    setPrograms((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Programs', newItem.title);
+  };
+
+  const updateProgram = (id: string, item: Partial<ProgramCMSItem>) => {
+    setPrograms((prev) => prev.map((p) => (p.id === id ? { ...p, ...item } : p)));
+    addAuditLog('UPDATE', 'Programs', item.title || id);
+  };
+
+  const deleteProgram = (id: string) => {
+    const target = programs.find((p) => p.id === id);
+    setPrograms((prev) => prev.filter((p) => p.id !== id));
+    if (target) addAuditLog('DELETE', 'Programs', target.title);
+  };
+
+  // Achievements
+  const addAchievement = (item: Omit<AchievementCMSItem, 'id'>) => {
+    const newItem: AchievementCMSItem = { ...item, id: `ach-${Date.now()}` };
+    setAchievements((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Achievements', newItem.title);
+  };
+
+  const updateAchievement = (id: string, item: Partial<AchievementCMSItem>) => {
+    setAchievements((prev) => prev.map((a) => (a.id === id ? { ...a, ...item } : a)));
+    addAuditLog('UPDATE', 'Achievements', item.title || id);
+  };
+
+  const deleteAchievement = (id: string) => {
+    const target = achievements.find((a) => a.id === id);
+    setAchievements((prev) => prev.filter((a) => a.id !== id));
+    if (target) addAuditLog('DELETE', 'Achievements', target.title);
+  };
+
+  // Stories
+  const addStory = (item: Omit<StoryCMSItem, 'id'>) => {
+    const newItem: StoryCMSItem = { ...item, id: `sto-${Date.now()}` };
+    setStories((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Student Stories', newItem.name);
+  };
+
+  const updateStory = (id: string, item: Partial<StoryCMSItem>) => {
+    setStories((prev) => prev.map((s) => (s.id === id ? { ...s, ...item } : s)));
+    addAuditLog('UPDATE', 'Student Stories', item.name || id);
+  };
+
+  const deleteStory = (id: string) => {
+    const target = stories.find((s) => s.id === id);
+    setStories((prev) => prev.filter((s) => s.id !== id));
+    if (target) addAuditLog('DELETE', 'Student Stories', target.name);
+  };
+
+  // Instructors
+  const addInstructor = (item: Omit<InstructorCMSItem, 'id'>) => {
+    const newItem: InstructorCMSItem = { ...item, id: `ins-${Date.now()}` };
+    setInstructors((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Instructors', newItem.name);
+  };
+
+  const updateInstructor = (id: string, item: Partial<InstructorCMSItem>) => {
+    setInstructors((prev) => prev.map((i) => (i.id === id ? { ...i, ...item } : i)));
+    addAuditLog('UPDATE', 'Instructors', item.name || id);
+  };
+
+  const deleteInstructor = (id: string) => {
+    const target = instructors.find((i) => i.id === id);
+    setInstructors((prev) => prev.filter((i) => i.id !== id));
+    if (target) addAuditLog('DELETE', 'Instructors', target.name);
+  };
+
+  // Locations
+  const addLocation = (item: Omit<LocationCMSItem, 'id'>) => {
+    const newItem: LocationCMSItem = { ...item, id: `loc-${Date.now()}` };
+    setLocations((prev) => [newItem, ...prev]);
+    addAuditLog('CREATE', 'Locations', newItem.name);
+  };
+
+  const updateLocation = (id: string, item: Partial<LocationCMSItem>) => {
+    setLocations((prev) => prev.map((l) => (l.id === id ? { ...l, ...item } : l)));
+    addAuditLog('UPDATE', 'Locations', item.name || id);
+  };
+
+  const deleteLocation = (id: string) => {
+    const target = locations.find((l) => l.id === id);
+    setLocations((prev) => prev.filter((l) => l.id !== id));
+    if (target) addAuditLog('DELETE', 'Locations', target.name);
+  };
+
+  // FAQs
+  const addFAQ = (item: Omit<FAQCMSItem, 'id'>) => {
+    const newItem: FAQCMSItem = { ...item, id: `faq-${Date.now()}` };
+    setFaqs((prev) => [...prev, newItem]);
+    addAuditLog('CREATE', 'FAQs', newItem.question);
+  };
+
+  const updateFAQ = (id: string, item: Partial<FAQCMSItem>) => {
+    setFaqs((prev) => prev.map((f) => (f.id === id ? { ...f, ...item } : f)));
+    addAuditLog('UPDATE', 'FAQs', item.question || id);
+  };
+
+  const deleteFAQ = (id: string) => {
+    const target = faqs.find((f) => f.id === id);
+    setFaqs((prev) => prev.filter((f) => f.id !== id));
+    if (target) addAuditLog('DELETE', 'FAQs', target.question);
+  };
+
+  // Settings
+  const updateHeroBanners = (banners: HeroBannerCMSItem[]) => {
+    setHeroBanners(banners);
+    addAuditLog('UPDATE', 'Hero Banners', 'Banner Configuration');
+  };
+
+  const updateHomepageSections = (sections: HomepageSectionCMSItem[]) => {
+    setHomepageSections(sections);
+    addAuditLog('UPDATE', 'Homepage Structure', 'Section Ordering & Visibility');
+  };
+
+  const updateNavMenu = (nav: NavMenuCMSItem[]) => {
+    setNavMenu(nav);
+    addAuditLog('UPDATE', 'Navigation Menu', 'Menu Configuration');
+  };
+
+  const updateSEOSettings = (settings: Partial<SEOSettingsCMS>) => {
+    setSeoSettings((prev) => ({ ...prev, ...settings }));
+    addAuditLog('UPDATE', 'SEO Settings', 'Meta Tags & Analytics');
+  };
+
+  const updateSiteSettings = (settings: Partial<SiteSettingsCMS>) => {
+    setSiteSettings((prev) => ({ ...prev, ...settings }));
+    addAuditLog('UPDATE', 'Site Settings', 'Global Contact & Info');
+  };
+
+  // Reset
+  const resetToDefaultData = () => {
+    setAnnouncements(INITIAL_ANNOUNCEMENTS);
+    setEvents(INITIAL_EVENTS);
+    setMedia(INITIAL_MEDIA);
+    setPrograms(INITIAL_PROGRAMS);
+    setAchievements(INITIAL_ACHIEVEMENTS);
+    setStories(INITIAL_STORIES);
+    setInstructors(INITIAL_INSTRUCTORS);
+    setLocations(INITIAL_LOCATIONS);
+    setFaqs(INITIAL_FAQS);
+    setHeroBanners(INITIAL_HERO_BANNERS);
+    setHomepageSections(INITIAL_HOMEPAGE_SECTIONS);
+    setNavMenu(INITIAL_NAV_MENU);
+    setSeoSettings(INITIAL_SEO_SETTINGS);
+    setSiteSettings(INITIAL_SITE_SETTINGS);
+    setAuditLogs(INITIAL_AUDIT_LOGS);
+
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(CMS_STORAGE_KEY_PREFIX))
+      .forEach((k) => localStorage.removeItem(k));
+
+    addAuditLog('UPDATE', 'System', 'Reset all CMS data to default');
+  };
+
+  return (
+    <AdminCMSContext.Provider
+      value={{
+        announcements,
+        events,
+        media,
+        programs,
+        achievements,
+        stories,
+        instructors,
+        locations,
+        faqs,
+        heroBanners,
+        homepageSections,
+        navMenu,
+        seoSettings,
+        siteSettings,
+        auditLogs,
+
+        addAnnouncement,
+        updateAnnouncement,
+        deleteAnnouncement,
+        bulkDeleteAnnouncements,
+        bulkPublishAnnouncements,
+
+        addEvent,
+        updateEvent,
+        deleteEvent,
+        bulkDeleteEvents,
+        bulkPublishEvents,
+
+        addMedia,
+        deleteMedia,
+        bulkDeleteMedia,
+
+        addProgram,
+        updateProgram,
+        deleteProgram,
+
+        addAchievement,
+        updateAchievement,
+        deleteAchievement,
+
+        addStory,
+        updateStory,
+        deleteStory,
+
+        addInstructor,
+        updateInstructor,
+        deleteInstructor,
+
+        addLocation,
+        updateLocation,
+        deleteLocation,
+
+        addFAQ,
+        updateFAQ,
+        deleteFAQ,
+
+        updateHeroBanners,
+        updateHomepageSections,
+        updateNavMenu,
+        updateSEOSettings,
+        updateSiteSettings,
+
+        resetToDefaultData,
+      }}
+    >
+      {children}
+    </AdminCMSContext.Provider>
+  );
+};
+
+export const useAdminCMS = (): AdminCMSContextType => {
+  const context = useContext(AdminCMSContext);
+  if (!context) {
+    throw new Error('useAdminCMS must be used within an AdminCMSProvider');
+  }
+  return context;
+};

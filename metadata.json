@@ -1,0 +1,6 @@
+{
+  "name": "FSKAI | Sunil Gavaskar Karate Association International",
+  "description": "The official digital platform of Funakoshi Shotokan Karate Association International (FSKAI), led by Sensei Sunil Gavaskar. World-class Shotokan karate, international championship standards, and elite training.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

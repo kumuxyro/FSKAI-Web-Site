@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://fskai-karate.com/sitemap.xml
