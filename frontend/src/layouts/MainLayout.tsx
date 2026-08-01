@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
@@ -6,16 +6,24 @@ import { MobileDrawer } from '../components/layout/MobileDrawer';
 import { TrialModal } from '../components/common/TrialModal';
 import { ScrollToTop } from '../components/common/ScrollToTop';
 import { BackToTop } from '../components/common/BackToTop';
+import { LoadingScreen } from '../components/common/LoadingScreen';
 
 export const MainLayout: React.FC = () => {
+  const [isLoading, setIsLoading] = useState(true);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#0A0A0B] text-[#FAFAFA] font-sans selection:bg-[#C5A059] selection:text-[#0A0A0B]">
+    <div className="min-h-screen flex flex-col bg-[#050505] text-[#FAFAFA] font-sans selection:bg-[#E50914] selection:text-white">
+      {/* Initial Premium Loading Animation */}
+      {isLoading && (
+        <LoadingScreen onLoadingComplete={() => setIsLoading(false)} duration={1500} />
+      )}
+
       <ScrollToTop />
       <Navbar />
       <MobileDrawer />
       <TrialModal />
 
-      <div className="flex-grow">
+      <div className="flex-grow pt-16">
         <Outlet />
       </div>
 

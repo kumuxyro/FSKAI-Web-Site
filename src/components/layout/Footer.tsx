@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ACADEMY_INFO, NAV_LINKS, PROGRAMS_LIST, TRIBUTE_COPY } from '../../constants/academy';
-import { MapPin, Phone, Mail, Clock, Heart, Shield, Instagram, Youtube, Facebook, Linkedin } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Heart, Instagram, Youtube, Facebook, Linkedin } from 'lucide-react';
 import { Container } from '../common/Container';
+import { FskaiLogo } from '../common/FskaiLogo';
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
@@ -17,9 +18,7 @@ export const Footer: React.FC = () => {
         <div className="mb-16 bg-[#111111] border border-[#2A2A2A] rounded-lg p-6 sm:p-8 relative overflow-hidden shadow-2xl">
           <div className="absolute top-0 left-0 w-2 h-full bg-[#E50914]" />
           <div className="max-w-4xl mx-auto text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start gap-6">
-            <div className="w-16 h-16 rounded-md bg-[#E50914] flex items-center justify-center text-white shrink-0 font-display-sports text-3xl font-black shadow-[0_0_20px_rgba(229,9,20,0.4)]">
-              FS
-            </div>
+            <FskaiLogo size="lg" showGlow={true} />
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-[#E50914] font-extrabold">
                 International Leadership & Tribute
@@ -39,9 +38,7 @@ export const Footer: React.FC = () => {
           {/* Column 1: Brand & Legacy */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-md bg-[#E50914] flex items-center justify-center text-white font-display-sports font-extrabold text-base">
-                FS
-              </div>
+              <FskaiLogo size="sm" />
               <span className="font-display-sports font-black text-xl text-[#FFFFFF] uppercase tracking-wider">
                 {ACADEMY_INFO.shortName}
               </span>

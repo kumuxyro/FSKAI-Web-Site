@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { ChevronDown, Award, Shield, Flame, Play } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ChevronDown, Award, Flame } from 'lucide-react';
 import { Button } from '../common/Button';
-import { Badge } from '../common/Badge';
 import { useNavigation } from '../../contexts/NavigationContext';
 
 export const MasterHero: React.FC = () => {
@@ -92,30 +91,22 @@ export const MasterHero: React.FC = () => {
           &ldquo;A Lifetime Dedicated to Martial Arts Excellence&rdquo;
         </motion.p>
 
-        {/* CTA Buttons */}
+        {/* Action Button: Single Prominent CTA */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.6, ease: 'easeOut' }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full max-w-md sm:max-w-none"
+          className="flex justify-center items-center w-full"
         >
           <Button
             variant="primary"
             size="xl"
             iconRight={<Flame className="w-5 h-5 fill-current" />}
             onClick={() => openTrialModal()}
-            className="w-full sm:w-auto"
+            className="w-full sm:w-80 justify-center shadow-[0_0_25px_rgba(229,9,20,0.5)] hover:shadow-[0_0_40px_rgba(229,9,20,0.8)] py-4 sm:py-5 text-base sm:text-lg tracking-widest font-black uppercase transition-all duration-300"
           >
             Train Under Sensei
           </Button>
-
-          <button
-            onClick={scrollToContent}
-            className="w-full sm:w-auto px-8 py-4 rounded-md bg-[#111111] border border-[#2A2A2A] hover:border-[#E50914] hover:bg-[#181818] text-white font-display-sports font-extrabold text-sm uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-3 group"
-          >
-            <Play className="w-4 h-4 text-[#E50914] fill-current group-hover:scale-110 transition-transform" />
-            <span>Discover The Documentary</span>
-          </button>
         </motion.div>
       </div>
 
