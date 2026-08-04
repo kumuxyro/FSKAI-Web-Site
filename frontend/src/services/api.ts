@@ -23,7 +23,7 @@ export interface PaginatedResponse<T> {
 }
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem('fskai_admin_token') || 'fskai_admin_jwt_secret_token_2026';
+  return localStorage.getItem('fskai_admin_token');
 }
 
 export function setAuthToken(token: string) {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Megaphone,
@@ -41,10 +41,14 @@ interface NavGroup {
 }
 
 export const AdminLayout: React.FC = () => {
-  const { user, logout, switchRole } = useAdminAuth();
+  const { user, isAuthenticated, logout, switchRole } = useAdminAuth();
   const { resetToDefaultData } = useAdminCMS();
   const location = useLocation();
   const navigate = useNavigate();
+
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/admin/login" replace />;
+  }
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -90,6 +94,11 @@ export const AdminLayout: React.FC = () => {
       ],
     },
   ];
+
+  const handleLogout = () => {
+    logout();
+    navigate('/admin/login', { replace: true });
+  };
 
   const handleResetData = () => {
     if (window.confirm('Reset all CMS content to original default state?')) {
@@ -228,7 +237,7 @@ export const AdminLayout: React.FC = () => {
               <span className="text-[10px] text-red-400 font-medium block">{user?.role}</span>
             </div>
             <button
-              onClick={logout}
+              onClick={handleLogout}
               title="Sign Out"
               className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
             >
