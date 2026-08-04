@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ACADEMY_INFO, NAV_LINKS, PROGRAMS_LIST, TRIBUTE_COPY } from '../../constants/academy';
-import { MapPin, Phone, Mail, Clock, Heart, Instagram, Youtube, Facebook, Linkedin } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Instagram, Youtube, Facebook, Linkedin } from 'lucide-react';
 import { Container } from '../common/Container';
 import { FskaiLogo } from '../common/FskaiLogo';
 
@@ -152,22 +153,29 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Copyright & Developer Attribution */}
+        {/* Bottom Copyright & Admin Link */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#737373] gap-4">
           <p className="text-center sm:text-left">© {currentYear} {ACADEMY_INFO.fullName}. All Rights Reserved.</p>
-          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-4">
-            <Link
-              to="/admin/dashboard"
-              className="px-2.5 py-1.5 bg-[#141416] hover:bg-[#E50914] text-zinc-400 hover:text-white rounded border border-white/10 text-[10px] font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]"
-            >
-              Admin CMS Portal
-            </Link>
-            <div className="flex items-center gap-2 hover:text-[#FF2D3B] transition-colors group cursor-default">
-              <Heart className="w-3.5 h-3.5 text-[#E50914] group-hover:scale-110 transition-transform fill-current" />
-              <span className="font-mono tracking-wider font-medium text-zinc-400 group-hover:text-white transition-colors">{TRIBUTE_COPY.developerCredit}</span>
-            </div>
-          </div>
+          <Link
+            to="/admin/dashboard"
+            className="px-2.5 py-1.5 bg-[#141416] hover:bg-[#E50914] text-zinc-400 hover:text-white rounded border border-white/10 text-[10px] font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]"
+          >
+            Admin CMS Portal
+          </Link>
         </div>
+
+        {/* Global Signature Footer */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+          className="pt-6 mt-6 border-t border-[#1F1F1F] flex items-center justify-center text-xs sm:text-sm tracking-[0.25em] font-medium text-center uppercase"
+        >
+          <span className="text-[#E50914] font-medium">KUMAR</span>
+          <span className="mx-2.5 text-[#52525B]">•</span>
+          <span className="text-[#B3B3B3] font-medium">Beyond Code</span>
+        </motion.div>
       </Container>
     </footer>
   );

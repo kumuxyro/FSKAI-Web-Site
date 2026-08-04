@@ -31,7 +31,7 @@ export const SectionTitle: React.FC<SectionTitleProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col max-w-4xl mb-10 sm:mb-14 relative z-10',
+        'flex flex-col max-w-4xl mb-8 sm:mb-10 lg:mb-12 relative z-10',
         alignClasses[align],
         className
       )}

@@ -34,9 +34,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   }, [title, seoTitle, seoDescription]);
 
   return (
-    <main className="pt-24 sm:pt-32 min-h-screen bg-[#050505] text-[#FFFFFF]">
+    <main className="min-h-screen bg-[#050505] text-[#FFFFFF]">
       {/* Page Header Banner */}
-      <Section variant="secondary" hasGrid className="py-16 sm:py-24 border-b border-[#2A2A2A]">
+      <Section variant="secondary" hasGrid className="py-10 sm:py-14 lg:py-16 border-b border-[#2A2A2A]">
         <SectionTitle
           eyebrow={eyebrow || ACADEMY_INFO.fullName}
           title={title}

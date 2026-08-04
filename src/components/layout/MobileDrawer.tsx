@@ -7,21 +7,15 @@ import { X, ChevronRight, Phone, Shield, Zap } from 'lucide-react';
 import { Button } from '../common/Button';
 import { FskaiLogo } from '../common/FskaiLogo';
 
-// Exact 13 items specified by prompt for the sliding drawer
+// Essential items for navigation drawer
 const DRAWER_MENU_ITEMS = [
   { label: 'Home', path: '/' },
   { label: 'Sensei Sunil Gavaskar', path: '/master' },
   { label: 'About FSKAI', path: '/about' },
-  { label: 'Association Standards', path: '/academy' },
   { label: 'Programs', path: '/programs' },
   { label: 'Belt Progression', path: '/knowledge' },
   { label: 'Championships', path: '/achievements' },
-  { label: 'Media Center', path: '/gallery' },
-  { label: 'Events & Tournaments', path: '/events' },
-  { label: 'Knowledge Hub', path: '/knowledge' },
-  { label: 'Success Stories & Alumni', path: '/stories' },
   { label: 'Join FSKAI', path: '/join' },
-  { label: 'Contact', path: '/contact' },
 ];
 
 export const MobileDrawer: React.FC = () => {

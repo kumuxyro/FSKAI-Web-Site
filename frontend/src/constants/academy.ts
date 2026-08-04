@@ -35,7 +35,7 @@ export const TRIBUTE_COPY = {
   quoteAuthor: 'Sensei Sunil Gavaskar',
   masterDedicationTitle: 'International Leadership & Tribute',
   masterDedicationText: `Crafted with admiration for Sensei Sunil Gavaskar, President and Chief Instructor of Funakoshi Shotokan Karate Association International (FSKAI). For over three decades, Sensei's high-performance training standards, competitive edge, and unwavering leadership have trained national champions, international representatives, and thousands of disciplined martial artists worldwide.`,
-  developerCredit: 'Designed & Developed with Respect by Kumar',
+  developerCredit: 'KUMAR • Beyond Code',
 };
 
 export const PROGRAMS_LIST: ProgramItem[] = [

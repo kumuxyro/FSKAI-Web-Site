@@ -25,7 +25,7 @@ export const MasterHero: React.FC = () => {
   return (
     <section
       onMouseMove={handleMouseMove}
-      className="relative w-full h-screen min-h-[750px] flex items-center justify-center overflow-hidden bg-[#050505] select-none"
+      className="relative w-full min-h-[100dvh] -mt-16 flex flex-col justify-center items-center overflow-hidden bg-[#050505] select-none"
       id="master-hero"
     >
       {/* Background Image Placeholder with Dark Vignette & Red Ambient Gradient */}
@@ -52,7 +52,7 @@ export const MasterHero: React.FC = () => {
       <div className="absolute inset-0 bg-grid-pattern opacity-30 z-0 pointer-events-none" />
 
       {/* Hero Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 text-center flex flex-col items-center justify-center h-full pt-20">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 text-center flex flex-col items-center justify-center w-full min-h-[100dvh] pt-20 pb-12 sm:pt-24 sm:pb-16 lg:pt-20 lg:pb-16">
         
         {/* Badge Header */}
         <motion.div

@@ -1,0 +1,110 @@
+import { Request, Response } from 'express';
+import { dataStore } from '../store/jsonStore.js';
+
+export const getEvents = async (req: Request, res: Response) => {
+  try {
+    const { search, category, status, page, limit, sortBy, sortOrder } = req.query;
+    const result = await dataStore.find('events.json', {
+      search: search as string,
+      category: category as string,
+      status: status as string,
+      page: page ? parseInt(page as string, 10) : 1,
+      limit: limit ? parseInt(limit as string, 10) : 10,
+      sortBy: (sortBy as string) || 'date',
+      sortOrder: (sortOrder as 'asc' | 'desc') || 'asc',
+    });
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to fetch events.',
+    });
+  }
+};
+
+export const getEventById = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const event = await dataStore.findById('events.json', id);
+    if (!event) {
+      return res.status(404).json({ success: false, error: 'Event not found.' });
+    }
+    return res.status(200).json({ success: true, data: event });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+export const createEvent = async (req: Request, res: Response) => {
+  try {
+    const { title, category, date, time, location, description, imageUrl, maxCapacity } = req.body;
+
+    if (!title || !date || !location) {
+      return res.status(400).json({
+        success: false,
+        error: 'Event title, date, and location are required.',
+      });
+    }
+
+    const newEvent = await dataStore.create('events.json', {
+      title,
+      category: category || 'tournament',
+      date,
+      time: time || '09:00 AM - 05:00 PM',
+      location,
+      description: description || '',
+      imageUrl: imageUrl || 'https://images.unsplash.com/photo-1555597673-b21d5c935865?q=80&w=800&auto=format&fit=crop',
+      registeredCount: 0,
+      maxCapacity: maxCapacity ? Number(maxCapacity) : 200,
+      status: req.body.status || 'upcoming',
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Event created successfully.',
+      data: newEvent,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to create event.',
+    });
+  }
+};
+
+export const updateEvent = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const updated = await dataStore.update('events.json', id, req.body);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Event not found.' });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Event updated successfully.',
+      data: updated,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+export const deleteEvent = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const deleted = await dataStore.delete('events.json', id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: 'Event not found.' });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Event deleted successfully.',
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+};

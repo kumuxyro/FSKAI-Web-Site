@@ -19,7 +19,7 @@ export const JoinHero: React.FC = () => {
   };
 
   return (
-    <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-[#050505]" id="join-hero">
+    <section className="relative py-12 sm:py-16 lg:py-20 flex items-center justify-center overflow-hidden bg-[#050505]" id="join-hero">
       {/* Background Cinematic Image */}
       <div className="absolute inset-0 z-0">
         <img
@@ -36,7 +36,7 @@ export const JoinHero: React.FC = () => {
       </div>
 
       {/* Hero Content Container */}
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-24 pb-20">
+      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-6 sm:py-8">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}

@@ -33,7 +33,7 @@ export const Section: React.FC<SectionProps> = ({
     <section
       id={id}
       className={cn(
-        'py-16 sm:py-24 lg:py-32 relative overflow-hidden',
+        'py-12 sm:py-16 lg:py-20 relative overflow-hidden',
         variantClasses[variant],
         (hasNoise || hasGrid) && 'bg-grid-pattern',
         className

@@ -36,6 +36,20 @@ import {
   INITIAL_AUDIT_LOGS,
 } from '../constants/adminInitialData';
 
+import {
+  getEventsApi,
+  createEventApi,
+  updateEventApi,
+  deleteEventApi,
+  getGalleryApi,
+  createGalleryItemApi,
+  deleteGalleryItemApi,
+  getAnnouncementsApi,
+  createAnnouncementApi,
+  updateAnnouncementApi,
+  deleteAnnouncementApi,
+} from '../services/api';
+
 const CMS_STORAGE_KEY_PREFIX = 'fskai_cms_v1_';
 
 function getStorage<T>(key: string, defaultValue: T): T {
@@ -163,6 +177,40 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [siteSettings, setSiteSettings] = useState<SiteSettingsCMS>(() => getStorage('settings', INITIAL_SITE_SETTINGS));
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() => getStorage('logs', INITIAL_AUDIT_LOGS));
 
+  // Initial backend fetch sync
+  useEffect(() => {
+    async function loadBackendData() {
+      try {
+        const eventsRes = await getEventsApi({ limit: 100 });
+        if (eventsRes?.data?.length) {
+          setEvents(eventsRes.data);
+        }
+      } catch (err) {
+        console.warn('Backend API events load skipped:', err);
+      }
+
+      try {
+        const mediaRes = await getGalleryApi({ limit: 100 });
+        if (mediaRes?.data?.length) {
+          setMedia(mediaRes.data);
+        }
+      } catch (err) {
+        console.warn('Backend API gallery load skipped:', err);
+      }
+
+      try {
+        const annRes = await getAnnouncementsApi({ limit: 100 });
+        if (annRes?.data?.length) {
+          setAnnouncements(annRes.data);
+        }
+      } catch (err) {
+        console.warn('Backend API announcements load skipped:', err);
+      }
+    }
+
+    loadBackendData();
+  }, []);
+
   // Sync to local storage
   useEffect(() => setStorage('announcements', announcements), [announcements]);
   useEffect(() => setStorage('events', events), [events]);
@@ -194,7 +242,7 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   // Announcements
-  const addAnnouncement = (item: Omit<AnnouncementItem, 'id' | 'publishDate'>) => {
+  const addAnnouncement = async (item: Omit<AnnouncementItem, 'id' | 'publishDate'>) => {
     const newItem: AnnouncementItem = {
       ...item,
       id: `ann-${Date.now()}`,
@@ -202,23 +250,42 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     setAnnouncements((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Announcements', newItem.title);
+
+    try {
+      await createAnnouncementApi(item);
+    } catch (e) {
+      console.warn('Failed to post announcement to REST API:', e);
+    }
   };
 
-  const updateAnnouncement = (id: string, item: Partial<AnnouncementItem>) => {
+  const updateAnnouncement = async (id: string, item: Partial<AnnouncementItem>) => {
     setAnnouncements((prev) =>
       prev.map((a) => (a.id === id ? { ...a, ...item } : a))
     );
     addAuditLog('UPDATE', 'Announcements', item.title || id);
+
+    try {
+      await updateAnnouncementApi(id, item);
+    } catch (e) {
+      console.warn('Failed to update announcement in REST API:', e);
+    }
   };
 
-  const deleteAnnouncement = (id: string) => {
+  const deleteAnnouncement = async (id: string) => {
     const target = announcements.find((a) => a.id === id);
     setAnnouncements((prev) => prev.filter((a) => a.id !== id));
     if (target) addAuditLog('DELETE', 'Announcements', target.title);
+
+    try {
+      await deleteAnnouncementApi(id);
+    } catch (e) {
+      console.warn('Failed to delete announcement from REST API:', e);
+    }
   };
 
   const bulkDeleteAnnouncements = (ids: string[]) => {
     setAnnouncements((prev) => prev.filter((a) => !ids.includes(a.id)));
+    ids.forEach((id) => deleteAnnouncementApi(id).catch(() => {}));
     addAuditLog('BULK_DELETE', 'Announcements', `${ids.length} Announcement Items`);
   };
 
@@ -226,11 +293,12 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAnnouncements((prev) =>
       prev.map((a) => (ids.includes(a.id) ? { ...a, status } : a))
     );
+    ids.forEach((id) => updateAnnouncementApi(id, { status }).catch(() => {}));
     addAuditLog(status === 'published' ? 'PUBLISH' : 'UNPUBLISH', 'Announcements', `${ids.length} Announcement Items`);
   };
 
   // Events
-  const addEvent = (item: Omit<AdminEventItem, 'id' | 'registeredCount'>) => {
+  const addEvent = async (item: Omit<AdminEventItem, 'id' | 'registeredCount'>) => {
     const newItem: AdminEventItem = {
       ...item,
       id: `evt-${Date.now()}`,
@@ -238,31 +306,51 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     setEvents((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Events', newItem.title);
+
+    try {
+      await createEventApi(item);
+    } catch (e) {
+      console.warn('Failed to post event to REST API:', e);
+    }
   };
 
-  const updateEvent = (id: string, item: Partial<AdminEventItem>) => {
+  const updateEvent = async (id: string, item: Partial<AdminEventItem>) => {
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...item } : e)));
     addAuditLog('UPDATE', 'Events', item.title || id);
+
+    try {
+      await updateEventApi(id, item);
+    } catch (e) {
+      console.warn('Failed to update event in REST API:', e);
+    }
   };
 
-  const deleteEvent = (id: string) => {
+  const deleteEvent = async (id: string) => {
     const target = events.find((e) => e.id === id);
     setEvents((prev) => prev.filter((e) => e.id !== id));
     if (target) addAuditLog('DELETE', 'Events', target.title);
+
+    try {
+      await deleteEventApi(id);
+    } catch (e) {
+      console.warn('Failed to delete event from REST API:', e);
+    }
   };
 
   const bulkDeleteEvents = (ids: string[]) => {
     setEvents((prev) => prev.filter((e) => !ids.includes(e.id)));
+    ids.forEach((id) => deleteEventApi(id).catch(() => {}));
     addAuditLog('BULK_DELETE', 'Events', `${ids.length} Events`);
   };
 
   const bulkPublishEvents = (ids: string[], status: ContentStatus) => {
     setEvents((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, status } : e)));
+    ids.forEach((id) => updateEventApi(id, { status }).catch(() => {}));
     addAuditLog(status === 'published' ? 'PUBLISH' : 'UNPUBLISH', 'Events', `${ids.length} Events`);
   };
 
   // Media
-  const addMedia = (item: Omit<MediaLibraryItem, 'id' | 'uploadedAt'>) => {
+  const addMedia = async (item: Omit<MediaLibraryItem, 'id' | 'uploadedAt'>) => {
     const newItem: MediaLibraryItem = {
       ...item,
       id: `med-${Date.now()}`,
@@ -270,16 +358,34 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     setMedia((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Media Library', newItem.title);
+
+    try {
+      await createGalleryItemApi({
+        title: item.title,
+        category: item.category,
+        url: item.url,
+        type: item.type === 'video' ? 'video' : 'photo',
+      });
+    } catch (e) {
+      console.warn('Failed to save gallery item to REST API:', e);
+    }
   };
 
-  const deleteMedia = (id: string) => {
+  const deleteMedia = async (id: string) => {
     const target = media.find((m) => m.id === id);
     setMedia((prev) => prev.filter((m) => m.id !== id));
     if (target) addAuditLog('DELETE', 'Media Library', target.title);
+
+    try {
+      await deleteGalleryItemApi(id);
+    } catch (e) {
+      console.warn('Failed to delete media item from REST API:', e);
+    }
   };
 
   const bulkDeleteMedia = (ids: string[]) => {
     setMedia((prev) => prev.filter((m) => !ids.includes(m.id)));
+    ids.forEach((id) => deleteGalleryItemApi(id).catch(() => {}));
     addAuditLog('BULK_DELETE', 'Media Library', `${ids.length} Media Assets`);
   };
 

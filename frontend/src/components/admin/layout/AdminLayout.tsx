@@ -56,6 +56,8 @@ export const AdminLayout: React.FC = () => {
       title: 'Main Dashboard',
       items: [
         { label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard },
+        { label: 'Applications & Members', path: '/admin/members', icon: UserCheck, badge: 'New' },
+        { label: 'Contact Requests', path: '/admin/contacts', icon: HelpCircle },
         { label: 'Announcements', path: '/admin/announcements', icon: Megaphone, badge: 'Alerts' },
         { label: 'Events & Tournaments', path: '/admin/events', icon: Calendar },
         { label: 'Media Library', path: '/admin/media', icon: Image },

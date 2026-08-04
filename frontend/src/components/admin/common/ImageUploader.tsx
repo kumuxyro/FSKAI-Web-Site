@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Upload, Link as LinkIcon, Image as ImageIcon, X, Check } from 'lucide-react';
+import { Upload, Link as LinkIcon, Image as ImageIcon, X, Loader2 } from 'lucide-react';
+import { uploadImageApi } from '../../../services/api';
 
 interface ImageUploaderProps {
   value: string;
@@ -21,14 +22,30 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'upload' | 'url' | 'samples'>('url');
   const [urlInput, setUrlInput] = useState(value);
+  const [uploading, setUploading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         if (typeof reader.result === 'string') {
-          onChange(reader.result);
+          const base64Data = reader.result;
+          setUploading(true);
+          try {
+            const uploadRes = await uploadImageApi(file.name, base64Data);
+            if (uploadRes.success && uploadRes.url) {
+              onChange(uploadRes.url);
+              setUrlInput(uploadRes.url);
+            } else {
+              onChange(base64Data);
+            }
+          } catch (err) {
+            console.error('Local file upload failed, using fallback base64:', err);
+            onChange(base64Data);
+          } finally {
+            setUploading(false);
+          }
         }
       };
       reader.readAsDataURL(file);
@@ -105,14 +122,24 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
           <input
             type="file"
             accept="image/*"
+            disabled={uploading}
             onChange={handleFileChange}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
-          <Upload className="w-8 h-8 text-zinc-500 group-hover:text-[#E50914] mx-auto mb-2 transition-colors" />
-          <p className="text-xs font-semibold text-zinc-300">
-            Click or drag an image file to upload
-          </p>
-          <p className="text-[11px] text-zinc-500 mt-1">PNG, JPG, WEBP up to 10MB</p>
+          {uploading ? (
+            <div className="flex flex-col items-center justify-center gap-2">
+              <Loader2 className="w-8 h-8 text-[#E50914] animate-spin" />
+              <p className="text-xs font-semibold text-white">Saving image file to local storage...</p>
+            </div>
+          ) : (
+            <>
+              <Upload className="w-8 h-8 text-zinc-500 group-hover:text-[#E50914] mx-auto mb-2 transition-colors" />
+              <p className="text-xs font-semibold text-zinc-300">
+                Click or drag an image file to upload
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">Saves locally to backend/data & public/uploads</p>
+            </>
+          )}
         </div>
       )}
 

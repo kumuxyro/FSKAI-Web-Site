@@ -13,7 +13,7 @@ export const KnowledgeHero: React.FC<KnowledgeHeroProps> = ({
   onExploreTopics
 }) => {
   return (
-    <section className="relative min-h-screen flex items-center justify-center pt-24 pb-16 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#050505] text-[#FFFFFF]">
+    <section className="relative min-h-[100dvh] -mt-16 flex flex-col items-center justify-center py-16 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#050505] text-[#FFFFFF]">
       {/* Background Image with Cinematic Overlay */}
       <div className="absolute inset-0 z-0">
         <img
@@ -31,7 +31,7 @@ export const KnowledgeHero: React.FC<KnowledgeHeroProps> = ({
       </div>
 
       {/* Hero Main Content */}
-      <div className="relative z-10 max-w-5xl mx-auto text-center space-y-8 mt-10">
+      <div className="relative z-10 max-w-5xl mx-auto text-center space-y-6 pt-16">
         {/* Eyebrow Badge */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}

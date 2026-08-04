@@ -7,7 +7,13 @@ const app = express();
 const PORT = Number(process.env.BACKEND_PORT) || 5000;
 
 app.use(cors());
-app.use(express.json());
+// Increased body parser limit to support image uploads
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+// Serve static uploads folder
+const uploadsPath = path.join(process.cwd(), 'public', 'uploads');
+app.use('/uploads', express.static(uploadsPath));
 
 // API Routes
 app.use('/api', apiRoutes);

@@ -33,6 +33,8 @@ import { AdminHomepageSectionsPage } from '../pages/admin/AdminHomepageSectionsP
 import { AdminNavigationPage } from '../pages/admin/AdminNavigationPage';
 import { AdminSEOPage } from '../pages/admin/AdminSEOPage';
 import { AdminRolesPage } from '../pages/admin/AdminRolesPage';
+import { AdminMembersPage } from '../pages/admin/AdminMembersPage';
+import { AdminContactsPage } from '../pages/admin/AdminContactsPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -68,6 +70,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardOverview />} />
+        <Route path="members" element={<AdminMembersPage />} />
+        <Route path="contacts" element={<AdminContactsPage />} />
         <Route path="announcements" element={<AdminAnnouncementsPage />} />
         <Route path="events" element={<AdminEventsPage />} />
         <Route path="media" element={<AdminGalleryPage />} />
