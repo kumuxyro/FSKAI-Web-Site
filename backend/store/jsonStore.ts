@@ -367,9 +367,9 @@ export class JsonDataStore {
     return items.find((item) => item.id === id) || null;
   }
 
-  public async create<T extends { id: string }>(
+  public async create<T extends { id: string } = any>(
     collection: string,
-    itemData: Omit<T, 'id'> & Partial<Pick<T, 'id'>>
+    itemData: any
   ): Promise<T> {
     const items = await this.readCollection<T>(collection);
     const prefix = collection.substring(0, 3);
@@ -377,18 +377,18 @@ export class JsonDataStore {
     const newItem = {
       ...itemData,
       id,
-      createdAt: (itemData as any).createdAt || new Date().toISOString(),
-    } as T;
+      createdAt: itemData.createdAt || new Date().toISOString(),
+    } as unknown as T;
 
     items.unshift(newItem);
     await this.writeCollection(collection, items);
     return newItem;
   }
 
-  public async update<T extends { id: string }>(
+  public async update<T extends { id: string } = any>(
     collection: string,
     id: string,
-    updateData: Partial<T>
+    updateData: any
   ): Promise<T | null> {
     const items = await this.readCollection<T>(collection);
     const index = items.findIndex((item) => item.id === id);
