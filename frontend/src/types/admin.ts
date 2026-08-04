@@ -6,7 +6,13 @@ export interface AdminUser {
   email: string;
   role: AdminRole;
   avatar: string;
-  dojoBranch: string;
+  dojoBranch?: string;
+  phone?: string;
+  designation?: string;
+  bio?: string;
+  status?: string;
+  lastLogin?: string;
+  createdAt?: string;
 }
 
 export type ContentStatus = 'published' | 'draft' | 'archived';

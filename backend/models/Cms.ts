@@ -151,6 +151,7 @@ const FaqSchema = new Schema(
 const SiteSettingsSchema = new Schema(
   {
     key: { type: String, default: 'global_site_settings', unique: true },
+    academyName: { type: String, default: 'Funakoshi Shotokan Karate Association India' },
     associationName: { type: String, default: 'Funakoshi Shotokan Karate Association International (FSKAI)' },
     chiefInstructor: { type: String, default: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)' },
     contactPhone: { type: String, default: '+91 98400 12345' },
@@ -160,6 +161,8 @@ const SiteSettingsSchema = new Schema(
     instagramUrl: { type: String, default: 'https://instagram.com/fskai_karate' },
     youtubeUrl: { type: String, default: 'https://youtube.com/fskai_official' },
     copyrightText: { type: String, default: '© 2026 Funakoshi Shotokan Karate Association International. All Rights Reserved.' },
+    logoUrl: { type: String, default: '' },
+    faviconUrl: { type: String, default: '' },
     heroBanners: { type: Schema.Types.Mixed, default: [] },
     homepageSections: { type: Schema.Types.Mixed, default: [] },
     navMenu: { type: Schema.Types.Mixed, default: [] },
@@ -167,6 +170,7 @@ const SiteSettingsSchema = new Schema(
   },
   {
     timestamps: true,
+    strict: false,
     toJSON: {
       transform: (doc, ret: Record<string, any>) => {
         ret.id = ret._id ? ret._id.toString() : '';

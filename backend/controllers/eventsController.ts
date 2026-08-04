@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
 export const getEvents = async (req: Request, res: Response) => {
   try {
@@ -63,6 +64,15 @@ export const createEvent = async (req: Request, res: Response) => {
       status: req.body.status || 'upcoming',
     });
 
+    await recordActivityLog({
+      actionType: 'CREATE',
+      module: 'Events',
+      description: `Created event "${title}" scheduled for ${date}`,
+      affectedRecordId: newEvent.id,
+      newValue: newEvent,
+      req,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Event created successfully.',
@@ -79,10 +89,22 @@ export const createEvent = async (req: Request, res: Response) => {
 export const updateEvent = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldEvent = await dataStore.findById<any>('events.json', id);
     const updated = await dataStore.update('events.json', id, req.body);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Event not found.' });
     }
+
+    await recordActivityLog({
+      actionType: req.body.status && req.body.status !== oldEvent?.status ? 'Publish Event' : 'UPDATE',
+      module: 'Events',
+      description: `Updated event "${updated.title || oldEvent?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldEvent,
+      newValue: updated,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Event updated successfully.',
@@ -96,10 +118,21 @@ export const updateEvent = async (req: Request, res: Response) => {
 export const deleteEvent = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldEvent = await dataStore.findById<any>('events.json', id);
     const deleted = await dataStore.delete('events.json', id);
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Event not found.' });
     }
+
+    await recordActivityLog({
+      actionType: 'DELETE',
+      module: 'Events',
+      description: `Deleted event "${oldEvent?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldEvent,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Event deleted successfully.',

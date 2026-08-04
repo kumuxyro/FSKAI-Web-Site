@@ -35,6 +35,7 @@ import { AdminSEOPage } from '../pages/admin/AdminSEOPage';
 import { AdminRolesPage } from '../pages/admin/AdminRolesPage';
 import { AdminMembersPage } from '../pages/admin/AdminMembersPage';
 import { AdminContactsPage } from '../pages/admin/AdminContactsPage';
+import { AdminActivityLogsPage } from '../pages/admin/AdminActivityLogsPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -86,6 +87,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="navigation" element={<AdminNavigationPage />} />
         <Route path="seo" element={<AdminSEOPage />} />
         <Route path="roles" element={<AdminRolesPage />} />
+        <Route path="logs" element={<AdminActivityLogsPage />} />
       </Route>
     </Routes>
   );

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
 export const getGallery = async (req: Request, res: Response) => {
   try {
@@ -46,6 +47,15 @@ export const createGalleryItem = async (req: Request, res: Response) => {
       uploadedAt: new Date().toISOString().split('T')[0],
     });
 
+    await recordActivityLog({
+      actionType: 'Upload Gallery Image',
+      module: 'Gallery',
+      description: `Uploaded new gallery photo "${title}" (${category || 'Dojo Life'})`,
+      affectedRecordId: newItem.id,
+      newValue: newItem,
+      req,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Gallery item added successfully.',
@@ -62,10 +72,22 @@ export const createGalleryItem = async (req: Request, res: Response) => {
 export const updateGalleryItem = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldItem = await dataStore.findById<any>('gallery.json', id);
     const updated = await dataStore.update('gallery.json', id, req.body);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Gallery item not found.' });
     }
+
+    await recordActivityLog({
+      actionType: 'UPDATE',
+      module: 'Gallery',
+      description: `Updated gallery image details for "${updated.title || oldItem?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldItem,
+      newValue: updated,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Gallery item updated successfully.',
@@ -79,10 +101,21 @@ export const updateGalleryItem = async (req: Request, res: Response) => {
 export const deleteGalleryItem = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldItem = await dataStore.findById<any>('gallery.json', id);
     const deleted = await dataStore.delete('gallery.json', id);
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Gallery item not found.' });
     }
+
+    await recordActivityLog({
+      actionType: 'Delete Gallery Image',
+      module: 'Gallery',
+      description: `Deleted gallery photo "${oldItem?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldItem,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Gallery item deleted successfully.',

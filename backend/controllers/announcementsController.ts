@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
 export const getAnnouncements = async (req: Request, res: Response) => {
   try {
@@ -47,6 +48,15 @@ export const createAnnouncement = async (req: Request, res: Response) => {
       author: author || 'Hanshi Sunil Gavaskar',
     });
 
+    await recordActivityLog({
+      actionType: 'Create Announcement',
+      module: 'Announcements',
+      description: `Created new announcement "${title}"`,
+      affectedRecordId: newAnnouncement.id,
+      newValue: newAnnouncement,
+      req,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Announcement created successfully.',
@@ -63,10 +73,22 @@ export const createAnnouncement = async (req: Request, res: Response) => {
 export const updateAnnouncement = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldAnno = await dataStore.findById<any>('announcements.json', id);
     const updated = await dataStore.update('announcements.json', id, req.body);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Announcement not found.' });
     }
+
+    await recordActivityLog({
+      actionType: 'Edit Announcement',
+      module: 'Announcements',
+      description: `Updated announcement "${updated.title || oldAnno?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldAnno,
+      newValue: updated,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Announcement updated successfully.',
@@ -80,10 +102,21 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
 export const deleteAnnouncement = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldAnno = await dataStore.findById<any>('announcements.json', id);
     const deleted = await dataStore.delete('announcements.json', id);
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Announcement not found.' });
     }
+
+    await recordActivityLog({
+      actionType: 'Delete Announcement',
+      module: 'Announcements',
+      description: `Deleted announcement "${oldAnno?.title || id}"`,
+      affectedRecordId: id,
+      oldValue: oldAnno,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Announcement deleted successfully.',

@@ -8,6 +8,7 @@ import { Event } from '../models/Event.js';
 import { Gallery } from '../models/Gallery.js';
 import { Announcement } from '../models/Announcement.js';
 import { Contact } from '../models/Contact.js';
+import { ActivityLog } from '../models/ActivityLog.js';
 import {
   Program,
   Achievement,
@@ -230,6 +231,11 @@ export class JsonDataStore {
       case 'faqs':
       case 'faq':
         return Faq as mongoose.Model<any>;
+      case 'activity_logs.json':
+      case 'activity_logs':
+      case 'logs':
+      case 'activitylog':
+        return ActivityLog as mongoose.Model<any>;
       default:
         return null;
     }
@@ -526,16 +532,21 @@ export class JsonDataStore {
         if (siteDoc) {
           const docObj = siteDoc.toObject();
           if (key === 'academy' || key === 'site_settings') {
+            const { _id, __v, key: k, createdAt, updatedAt, ...rest } = docObj;
             return {
-              associationName: docObj.associationName,
-              chiefInstructor: docObj.chiefInstructor,
-              contactPhone: docObj.contactPhone,
-              contactEmail: docObj.contactEmail,
-              mainAddress: docObj.mainAddress,
-              facebookUrl: docObj.facebookUrl,
-              instagramUrl: docObj.instagramUrl,
-              youtubeUrl: docObj.youtubeUrl,
-              copyrightText: docObj.copyrightText,
+              academyName: 'Funakoshi Shotokan Karate Association India',
+              associationName: 'Funakoshi Shotokan Karate Association International (FSKAI)',
+              chiefInstructor: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)',
+              contactPhone: '+91 98400 12345',
+              contactEmail: 'info@fskai.org',
+              mainAddress: 'FSKAI Central Honbu Dojo, Anna Nagar West, Chennai, TN 600040',
+              facebookUrl: 'https://facebook.com/fskai',
+              instagramUrl: 'https://instagram.com/fskai_karate',
+              youtubeUrl: 'https://youtube.com/fskai_official',
+              copyrightText: '© 2026 Funakoshi Shotokan Karate Association International. All Rights Reserved.',
+              logoUrl: '',
+              faviconUrl: '',
+              ...rest,
             } as unknown as T;
           }
           if (key === 'hero_banners') {

@@ -9,6 +9,11 @@ export interface IAdmin extends Document {
   name?: string;
   avatar?: string;
   dojoBranch?: string;
+  phone?: string;
+  designation?: string;
+  bio?: string;
+  status?: string;
+  lastLogin?: Date;
   createdAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
 }
@@ -42,6 +47,26 @@ const AdminSchema: Schema = new Schema(
       type: String,
       default: 'Central Honbu Dojo, Chennai',
     },
+    phone: {
+      type: String,
+      default: '+91 98400 12345',
+    },
+    designation: {
+      type: String,
+      default: 'Chief Administrator & Grand Master',
+    },
+    bio: {
+      type: String,
+      default: 'Hanshi Sunil Gavaskar is the founder and Grandmaster of Funakoshi Shotokan Karate Association India.',
+    },
+    status: {
+      type: String,
+      default: 'active',
+    },
+    lastLogin: {
+      type: Date,
+      default: Date.now,
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -49,6 +74,7 @@ const AdminSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: false,
     toJSON: {
       transform: (doc, ret: Record<string, any>) => {
         ret.id = ret._id ? ret._id.toString() : '';

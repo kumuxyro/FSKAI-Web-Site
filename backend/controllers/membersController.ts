@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
 import { isMongoConnected } from '../config/mongodb.js';
 import { Member } from '../models/Member.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
 export const getMembers = async (req: Request, res: Response) => {
   try {
@@ -95,6 +96,15 @@ export const createMember = async (req: Request, res: Response) => {
       notes: req.body.notes || '',
     });
 
+    await recordActivityLog({
+      actionType: 'CREATE',
+      module: 'Members',
+      description: `Registered member application for "${fullName.trim()}" (${cleanEmail || phone.trim()})`,
+      affectedRecordId: newMember.id,
+      newValue: newMember,
+      req,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Membership application submitted successfully.',
@@ -111,6 +121,7 @@ export const createMember = async (req: Request, res: Response) => {
 export const updateMember = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldMember = await dataStore.findById<any>('members.json', id);
     const updated = await dataStore.update('members.json', id, req.body);
     if (!updated) {
       return res.status(404).json({
@@ -118,6 +129,24 @@ export const updateMember = async (req: Request, res: Response) => {
         error: 'Member or Application not found.',
       });
     }
+
+    let actionType = 'UPDATE';
+    if (req.body.status === 'active' || req.body.status === 'approved') {
+      actionType = 'Approve Membership';
+    } else if (req.body.status === 'rejected') {
+      actionType = 'Reject Membership';
+    }
+
+    await recordActivityLog({
+      actionType,
+      module: 'Members',
+      description: `${actionType} for "${updated.fullName || oldMember?.fullName || id}" (Status: ${req.body.status || updated.status})`,
+      affectedRecordId: id,
+      oldValue: oldMember,
+      newValue: updated,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Member updated successfully.',
@@ -134,6 +163,7 @@ export const updateMember = async (req: Request, res: Response) => {
 export const deleteMember = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    const oldMember = await dataStore.findById<any>('members.json', id);
     const deleted = await dataStore.delete('members.json', id);
     if (!deleted) {
       return res.status(404).json({
@@ -141,6 +171,16 @@ export const deleteMember = async (req: Request, res: Response) => {
         error: 'Member record not found.',
       });
     }
+
+    await recordActivityLog({
+      actionType: 'Delete Membership',
+      module: 'Members',
+      description: `Deleted membership record for "${oldMember?.fullName || id}"`,
+      affectedRecordId: id,
+      oldValue: oldMember,
+      req,
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Member deleted successfully.',

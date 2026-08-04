@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AdminUser, AdminRole } from '../types/admin';
-import { loginAdminApi, removeAuthToken, setAuthToken, getAuthToken } from '../services/api';
+import { loginAdminApi, updateAdminProfileApi, removeAuthToken, setAuthToken, getAuthToken, getAdminMeApi } from '../services/api';
 
 interface AdminAuthContextType {
   user: AdminUser | null;
@@ -12,16 +12,8 @@ interface AdminAuthContextType {
   ) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   switchRole: (newRole: AdminRole) => void;
+  updateProfile: (updatedFields: Partial<AdminUser> & { password?: string }) => Promise<{ success: boolean; error?: string }>;
 }
-
-const DEFAULT_ADMIN: AdminUser = {
-  id: 'usr-1',
-  name: 'Hanshi Sunil Gavaskar',
-  email: 'ck933244@gmail.com',
-  role: 'Super Admin',
-  avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
-  dojoBranch: 'Central Honbu Dojo, Chennai',
-};
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
@@ -40,6 +32,22 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return null;
   });
+
+  // Verify and refresh user info on mount if token exists
+  useEffect(() => {
+    const token = getAuthToken();
+    if (token && !user) {
+      getAdminMeApi()
+        .then((res) => {
+          if (res?.success && res?.user) {
+            setUser(res.user);
+          }
+        })
+        .catch(() => {
+          // Keep existing or clean up
+        });
+    }
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -74,6 +82,12 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             res.user?.avatar ||
             'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
           dojoBranch: res.user?.dojoBranch || 'Central Honbu Dojo, Chennai',
+          phone: res.user?.phone || '+91 98400 12345',
+          designation: res.user?.designation || 'Chief Administrator',
+          bio: res.user?.bio || '',
+          status: res.user?.status || 'active',
+          lastLogin: new Date().toISOString(),
+          createdAt: res.user?.createdAt || new Date().toISOString(),
         };
         if (res.token) {
           setAuthToken(res.token);
@@ -105,6 +119,26 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
+  const updateProfile = async (
+    updatedFields: Partial<AdminUser> & { password?: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await updateAdminProfileApi(updatedFields);
+      if (res && res.success && res.user) {
+        const newUserState: AdminUser = {
+          ...user,
+          ...res.user,
+        };
+        setUser(newUserState);
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUserState));
+        return { success: true };
+      }
+      return { success: false, error: res.error || 'Failed to update profile' };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to save profile changes' };
+    }
+  };
+
   return (
     <AdminAuthContext.Provider
       value={{
@@ -113,6 +147,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         login,
         logout,
         switchRole,
+        updateProfile,
       }}
     >
       {children}

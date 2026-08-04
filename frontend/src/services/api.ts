@@ -85,6 +85,37 @@ export async function getAdminMeApi() {
   return fetchWithAuth<any>('/admin/me');
 }
 
+export async function updateAdminProfileApi(profileData: any) {
+  return fetchWithAuth<any>('/admin/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profileData),
+  });
+}
+
+export async function getAllAdminsApi() {
+  return fetchWithAuth<any>('/admin/users');
+}
+
+export async function createAdminUserApi(adminData: any) {
+  return fetchWithAuth<any>('/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(adminData),
+  });
+}
+
+export async function updateAdminUserApi(id: string, adminData: any) {
+  return fetchWithAuth<any>(`/admin/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(adminData),
+  });
+}
+
+export async function deleteAdminUserApi(id: string) {
+  return fetchWithAuth<any>(`/admin/users/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 // ==========================================
 // DASHBOARD STATS API
 // ==========================================
@@ -443,4 +474,68 @@ export async function uploadImageApi(filename: string, fileData: string) {
     method: 'POST',
     body: JSON.stringify({ filename, fileData }),
   });
+}
+
+// ==========================================
+// ACTIVITY LOGS API
+// ==========================================
+export interface AuditLogItem {
+  id: string;
+  adminName: string;
+  adminEmail: string;
+  adminRole: string;
+  adminAvatar?: string;
+  actionType: string;
+  module: string;
+  description: string;
+  affectedRecordId?: string;
+  ipAddress?: string;
+  browser?: string;
+  os?: string;
+  oldValue?: any;
+  newValue?: any;
+  createdAt: string;
+}
+
+export interface AuditLogQueryParams {
+  search?: string;
+  admin?: string;
+  role?: string;
+  module?: string;
+  actionType?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function getAuditLogsApi(params: AuditLogQueryParams = {}) {
+  const query = new URLSearchParams();
+  if (params.search) query.append('search', params.search);
+  if (params.admin) query.append('admin', params.admin);
+  if (params.role) query.append('role', params.role);
+  if (params.module) query.append('module', params.module);
+  if (params.actionType) query.append('actionType', params.actionType);
+  if (params.startDate) query.append('startDate', params.startDate);
+  if (params.endDate) query.append('endDate', params.endDate);
+  if (params.page) query.append('page', params.page.toString());
+  if (params.limit) query.append('limit', params.limit.toString());
+  if (params.sortBy) query.append('sortBy', params.sortBy);
+  if (params.sortOrder) query.append('sortOrder', params.sortOrder);
+
+  return fetchWithAuth<PaginatedResponse<AuditLogItem>>(`/admin/logs?${query.toString()}`);
+}
+
+export async function getAuditLogStatsApi() {
+  return fetchWithAuth<{ success: boolean; stats: { today: number; thisWeek: number; thisMonth: number; total: number } }>('/admin/logs/stats');
+}
+
+export async function deleteAuditLogApi(id: string) {
+  return fetchWithAuth<{ success: boolean; message?: string }>(`/admin/logs/${id}`, { method: 'DELETE' });
+}
+
+export async function clearAuditLogsApi() {
+  return fetchWithAuth<{ success: boolean; message?: string }>('/admin/logs', { method: 'DELETE' });
 }

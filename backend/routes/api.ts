@@ -5,7 +5,15 @@ import {
   subscribeNewsletter,
 } from '../controllers/academyController.js';
 
-import { adminLogin, getAdminProfile } from '../controllers/authController.js';
+import {
+  adminLogin,
+  getAdminProfile,
+  updateAdminProfile,
+  getAllAdmins,
+  createAdminUser,
+  updateAdminUser,
+  deleteAdminUser,
+} from '../controllers/authController.js';
 import { requireAdminAuth } from '../middleware/auth.js';
 
 import {
@@ -47,6 +55,12 @@ import {
 
 import { uploadImage } from '../controllers/uploadController.js';
 import { getDashboardStats } from '../controllers/statsController.js';
+import {
+  getAuditLogs,
+  getAuditLogStats,
+  deleteAuditLog,
+  clearAuditLogs,
+} from '../controllers/auditLogController.js';
 import {
   getSiteSettings,
   updateSiteSettings,
@@ -101,10 +115,17 @@ router.get('/public/locations', locationsController.getAll);
 router.get('/public/faqs', faqsController.getAll);
 
 // ==========================================
-// ADMIN AUTHENTICATION
+// ADMIN AUTHENTICATION & PROFILE
 // ==========================================
 router.post('/admin/login', adminLogin);
 router.get('/admin/me', requireAdminAuth, getAdminProfile);
+router.put('/admin/profile', requireAdminAuth, updateAdminProfile);
+
+// Multiple Admin Management
+router.get('/admin/users', requireAdminAuth, getAllAdmins);
+router.post('/admin/users', requireAdminAuth, createAdminUser);
+router.put('/admin/users/:id', requireAdminAuth, updateAdminUser);
+router.delete('/admin/users/:id', requireAdminAuth, deleteAdminUser);
 
 // ==========================================
 // PROTECTED ADMIN CMS REST ROUTES
@@ -196,5 +217,11 @@ router.delete('/admin/faqs/:id', faqsController.delete);
 
 // File Image Upload
 router.post('/admin/upload', uploadImage);
+
+// Activity / Audit Logs
+router.get('/admin/logs', getAuditLogs);
+router.get('/admin/logs/stats', getAuditLogStats);
+router.delete('/admin/logs/:id', deleteAuditLog);
+router.delete('/admin/logs', clearAuditLogs);
 
 export default router;

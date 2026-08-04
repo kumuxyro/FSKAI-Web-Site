@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
 const INITIAL_SITE_SETTINGS = {
   associationName: 'Funakoshi Shotokan Karate Association International (FSKAI)',
@@ -28,6 +29,13 @@ export const getSiteSettings = async (req: Request, res: Response) => {
 export const updateSiteSettings = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('academy', req.body);
+    await recordActivityLog({
+      actionType: 'Change Website Settings',
+      module: 'Site Settings',
+      description: 'Updated global site settings (Website Logo, Contact Info, Social Links, Footer)',
+      newValue: updated,
+      req,
+    });
     res.json({ success: true, message: 'Changes Saved Successfully', data: updated });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to save site settings' });
@@ -49,6 +57,13 @@ export const getHeroBanners = async (req: Request, res: Response) => {
 export const updateHeroBanners = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('hero_banners', req.body);
+    await recordActivityLog({
+      actionType: 'Update Hero Banner',
+      module: 'Hero Banners',
+      description: 'Updated homepage hero banner slides and headings',
+      newValue: updated,
+      req,
+    });
     res.json({ success: true, message: 'Changes Saved Successfully', data: updated });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to save hero banners' });
@@ -70,6 +85,13 @@ export const getHomepageSections = async (req: Request, res: Response) => {
 export const updateHomepageSections = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('homepage_sections', req.body);
+    await recordActivityLog({
+      actionType: 'Update Sensei Information',
+      module: 'CMS Content',
+      description: 'Updated homepage sections (Sensei bio, About FSKAI, Belt Progression, Championships)',
+      newValue: updated,
+      req,
+    });
     res.json({ success: true, message: 'Changes Saved Successfully', data: updated });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to save homepage sections' });
@@ -140,6 +162,14 @@ const createCollectionHandlers = (collectionName: string) => {
     create: async (req: Request, res: Response) => {
       try {
         const created = await dataStore.create(collectionName, req.body);
+        await recordActivityLog({
+          actionType: 'CREATE',
+          module: collectionName.charAt(0).toUpperCase() + collectionName.slice(1),
+          description: `Created new ${collectionName.slice(0, -1)} item "${created.title || created.name || created.id}"`,
+          affectedRecordId: created.id,
+          newValue: created,
+          req,
+        });
         res.json({ success: true, message: 'Changes Saved Successfully', data: created });
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message || `Failed to create item in ${collectionName}` });
@@ -147,10 +177,20 @@ const createCollectionHandlers = (collectionName: string) => {
     },
     update: async (req: Request, res: Response) => {
       try {
+        const oldItem = await dataStore.findById<any>(collectionName, req.params.id);
         const updated = await dataStore.update(collectionName, req.params.id, req.body);
         if (!updated) {
           return res.status(404).json({ success: false, error: 'Item not found' });
         }
+        await recordActivityLog({
+          actionType: 'UPDATE',
+          module: collectionName.charAt(0).toUpperCase() + collectionName.slice(1),
+          description: `Updated ${collectionName.slice(0, -1)} item "${updated.title || updated.name || req.params.id}"`,
+          affectedRecordId: req.params.id,
+          oldValue: oldItem,
+          newValue: updated,
+          req,
+        });
         res.json({ success: true, message: 'Changes Saved Successfully', data: updated });
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message || `Failed to update item in ${collectionName}` });
@@ -158,10 +198,19 @@ const createCollectionHandlers = (collectionName: string) => {
     },
     delete: async (req: Request, res: Response) => {
       try {
+        const oldItem = await dataStore.findById<any>(collectionName, req.params.id);
         const deleted = await dataStore.delete(collectionName, req.params.id);
         if (!deleted) {
           return res.status(404).json({ success: false, error: 'Item not found' });
         }
+        await recordActivityLog({
+          actionType: 'DELETE',
+          module: collectionName.charAt(0).toUpperCase() + collectionName.slice(1),
+          description: `Deleted ${collectionName.slice(0, -1)} item "${oldItem?.title || oldItem?.name || req.params.id}"`,
+          affectedRecordId: req.params.id,
+          oldValue: oldItem,
+          req,
+        });
         res.json({ success: true, message: 'Item Deleted Successfully' });
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message || `Failed to delete item from ${collectionName}` });

@@ -25,6 +25,7 @@ import {
   Sliders,
   FileText,
   UserCheck,
+  Clock,
 } from 'lucide-react';
 import { useAdminAuth } from '../../../contexts/AdminAuthContext';
 import { useAdminCMS } from '../../../contexts/AdminCMSContext';
@@ -90,6 +91,7 @@ export const AdminLayout: React.FC = () => {
         { label: 'Homepage Sections', path: '/admin/homepage-sections', icon: FileText },
         { label: 'Navigation & Footer', path: '/admin/navigation', icon: Settings },
         { label: 'SEO & Analytics', path: '/admin/seo', icon: Search },
+        { label: 'Activity Logs', path: '/admin/logs', icon: Clock, badge: 'Audit' },
         { label: 'Audit & Roles', path: '/admin/roles', icon: ShieldCheck },
       ],
     },
@@ -227,19 +229,21 @@ export const AdminLayout: React.FC = () => {
 
           {/* User Profile */}
           <div className="flex items-center gap-2 pl-3 border-l border-white/10">
-            <img
-              src={user?.avatar}
-              alt={user?.name}
-              className="w-8 h-8 rounded-full object-cover border border-white/20"
-            />
-            <div className="hidden xl:block text-left">
-              <span className="text-xs font-bold text-white block leading-tight">{user?.name}</span>
-              <span className="text-[10px] text-red-400 font-medium block">{user?.role}</span>
-            </div>
+            <Link to="/admin/roles" className="flex items-center gap-2 hover:opacity-80 transition-opacity" title="Manage Account Profile & Team">
+              <img
+                src={user?.avatar}
+                alt={user?.name}
+                className="w-8 h-8 rounded-full object-cover border border-white/20"
+              />
+              <div className="hidden xl:block text-left">
+                <span className="text-xs font-bold text-white block leading-tight">{user?.name}</span>
+                <span className="text-[10px] text-red-400 font-medium block">{user?.role}</span>
+              </div>
+            </Link>
             <button
               onClick={handleLogout}
               title="Sign Out"
-              className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+              className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors ml-1"
             >
               <LogOut className="w-4 h-4" />
             </button>

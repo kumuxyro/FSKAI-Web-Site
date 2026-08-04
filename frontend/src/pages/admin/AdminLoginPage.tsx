@@ -8,8 +8,8 @@ export const AdminLoginPage: React.FC = () => {
   const { login, isAuthenticated } = useAdminAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('ck933244@gmail.com');
-  const [password, setPassword] = useState('Kumuxyro@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<AdminRole>('Super Admin');
   const [loading, setLoading] = useState(false);
@@ -112,7 +112,7 @@ export const AdminLoginPage: React.FC = () => {
                   setEmail(e.target.value);
                   setError(null);
                 }}
-                placeholder="ck933244@gmail.com"
+                placeholder="Enter administrator email"
                 className="w-full pl-9 pr-4 py-2.5 bg-[#141416] border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#E50914] transition-colors"
               />
             </div>
@@ -129,7 +129,7 @@ export const AdminLoginPage: React.FC = () => {
                   setPassword(e.target.value);
                   setError(null);
                 }}
-                placeholder="Enter admin password"
+                placeholder="Enter password"
                 className="w-full pl-9 pr-10 py-2.5 bg-[#141416] border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#E50914] transition-colors"
               />
               <button
@@ -152,18 +152,6 @@ export const AdminLoginPage: React.FC = () => {
             {!loading && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
-
-        {/* Credentials Info Note */}
-        <div className="p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-zinc-400 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-zinc-200 font-semibold">
-            <Shield className="w-3.5 h-3.5 text-amber-400" />
-            <span>Default Administrator Credentials</span>
-          </div>
-          <div className="text-[11px] text-zinc-400 space-y-0.5 font-mono bg-black/40 p-2 rounded-lg border border-white/5">
-            <p><span className="text-zinc-500">Email:</span> <span className="text-zinc-200">ck933244@gmail.com</span></p>
-            <p><span className="text-zinc-500">Password:</span> <span className="text-zinc-200">Kumuxyro@123</span></p>
-          </div>
-        </div>
       </div>
     </div>
   );
