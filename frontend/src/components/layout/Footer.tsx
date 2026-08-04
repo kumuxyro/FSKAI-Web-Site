@@ -5,9 +5,11 @@ import { ACADEMY_INFO, NAV_LINKS, PROGRAMS_LIST, TRIBUTE_COPY } from '../../cons
 import { MapPin, Phone, Mail, Clock, Instagram, Youtube, Facebook, Linkedin } from 'lucide-react';
 import { Container } from '../common/Container';
 import { FskaiLogo } from '../common/FskaiLogo';
+import { useAdminCMS } from '../../contexts/AdminCMSContext';
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
+  const { siteSettings } = useAdminCMS();
 
   return (
     <footer className="bg-[#050505] border-t border-[#2A2A2A] pt-16 pb-8 text-[#B3B3B3] relative overflow-hidden">
@@ -25,7 +27,7 @@ export const Footer: React.FC = () => {
                 International Leadership & Tribute
               </span>
               <h3 className="text-xl sm:text-2xl font-display-sports font-black text-[#FFFFFF] mt-1 mb-2 uppercase tracking-wide">
-                Dedicated to Sensei Sunil Gavaskar
+                Dedicated to {siteSettings.chiefInstructor || 'Sensei Sunil Gavaskar'}
               </h3>
               <p className="text-xs sm:text-sm leading-relaxed text-[#B3B3B3]">
                 {TRIBUTE_COPY.masterDedicationText}
@@ -45,11 +47,11 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-xs leading-relaxed text-[#737373]">
-              Funakoshi Shotokan Karate Association International. High performance competitive martial arts standards, mental toughness, and physical mastery.
+              {siteSettings.associationName || 'Funakoshi Shotokan Karate Association International'}. High performance competitive martial arts standards, mental toughness, and physical mastery.
             </p>
             <div className="pt-2 flex items-center gap-3">
               <a
-                href="https://instagram.com"
+                href={siteSettings.instagramUrl || "https://instagram.com"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -58,7 +60,7 @@ export const Footer: React.FC = () => {
                 <Instagram className="w-4 h-4" />
               </a>
               <a
-                href="https://youtube.com"
+                href={siteSettings.youtubeUrl || "https://youtube.com"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="YouTube"
@@ -67,7 +69,7 @@ export const Footer: React.FC = () => {
                 <Youtube className="w-4 h-4" />
               </a>
               <a
-                href="https://facebook.com"
+                href={siteSettings.facebookUrl || "https://facebook.com"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -133,15 +135,15 @@ export const Footer: React.FC = () => {
             </h4>
             <div className="flex items-start gap-2.5">
               <MapPin className="w-4 h-4 text-[#E50914] shrink-0 mt-0.5" />
-              <span>{ACADEMY_INFO.address}, {ACADEMY_INFO.cityState}</span>
+              <span>{siteSettings.mainAddress || `${ACADEMY_INFO.address}, ${ACADEMY_INFO.cityState}`}</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Phone className="w-4 h-4 text-[#E50914] shrink-0" />
-              <span>{ACADEMY_INFO.contactPhone}</span>
+              <span>{siteSettings.contactPhone || ACADEMY_INFO.contactPhone}</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-[#E50914] shrink-0" />
-              <span>{ACADEMY_INFO.contactEmail}</span>
+              <span>{siteSettings.contactEmail || ACADEMY_INFO.contactEmail}</span>
             </div>
             <div className="flex items-start gap-2.5 pt-1">
               <Clock className="w-4 h-4 text-[#E50914] shrink-0 mt-0.5" />
@@ -155,7 +157,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Copyright & Admin Link */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#737373] gap-4">
-          <p className="text-center sm:text-left">© {currentYear} {ACADEMY_INFO.fullName}. All Rights Reserved.</p>
+          <p className="text-center sm:text-left">{siteSettings.copyrightText || `© ${currentYear} ${siteSettings.associationName || ACADEMY_INFO.fullName}. All Rights Reserved.`}</p>
           <Link
             to="/admin/dashboard"
             className="px-2.5 py-1.5 bg-[#141416] hover:bg-[#E50914] text-zinc-400 hover:text-white rounded border border-white/10 text-[10px] font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]"

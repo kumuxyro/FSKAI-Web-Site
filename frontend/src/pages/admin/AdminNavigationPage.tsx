@@ -10,6 +10,16 @@ export const AdminNavigationPage: React.FC = () => {
   const [menuItems, setMenuItems] = useState<NavMenuCMSItem[]>(navMenu);
   const [footerSettings, setFooterSettings] = useState(siteSettings);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setMenuItems(navMenu);
+  }, [navMenu]);
+
+  React.useEffect(() => {
+    setFooterSettings(siteSettings);
+  }, [siteSettings]);
 
   const handleAddNavItem = () => {
     const newItem: NavMenuCMSItem = {
@@ -32,11 +42,19 @@ export const AdminNavigationPage: React.FC = () => {
     setMenuItems(menuItems.filter((_, i) => i !== index));
   };
 
-  const handleSaveAll = () => {
-    updateNavMenu(menuItems);
-    updateSiteSettings(footerSettings);
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+  const handleSaveAll = async () => {
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await updateNavMenu(menuItems);
+      await updateSiteSettings(footerSettings);
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 4000);
+    } catch (err: any) {
+      setSaveError(err.message || 'Failed to save settings');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -53,15 +71,22 @@ export const AdminNavigationPage: React.FC = () => {
 
         <button
           onClick={handleSaveAll}
-          className="px-5 py-2.5 bg-[#E50914] hover:bg-red-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-red-600/30 flex items-center gap-1.5 transition-all self-start sm:self-auto"
+          disabled={isSaving}
+          className="px-5 py-2.5 bg-[#E50914] hover:bg-red-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-lg shadow-red-600/30 flex items-center gap-1.5 transition-all self-start sm:self-auto cursor-pointer"
         >
-          <Save className="w-4 h-4" /> Save Navigation & Footer
+          <Save className="w-4 h-4" /> {isSaving ? 'Saving...' : 'Save Navigation & Footer'}
         </button>
       </div>
 
       {savedSuccess && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold text-xs rounded-xl">
-          ✓ Navigation menu and footer configuration saved!
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-sm rounded-xl flex items-center gap-2 shadow-lg">
+          ✓ Changes Saved Successfully
+        </div>
+      )}
+
+      {saveError && (
+        <div className="p-4 bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-sm rounded-xl flex items-center gap-2">
+          ✕ Error saving settings: {saveError}
         </div>
       )}
 

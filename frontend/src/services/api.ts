@@ -265,6 +265,177 @@ export async function deleteContactApi(id: string) {
 }
 
 // ==========================================
+// SITE SETTINGS / ACADEMY CONFIG API
+// ==========================================
+export async function getSiteSettingsApi() {
+  const res = await fetch(`${API_BASE_URL}/academy`);
+  return res.json();
+}
+
+export async function updateSiteSettingsApi(data: any) {
+  return fetchWithAuth<any>('/admin/academy', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+// ==========================================
+// HERO BANNERS API
+// ==========================================
+export async function getHeroBannersApi() {
+  const res = await fetch(`${API_BASE_URL}/public/hero-banners`);
+  return res.json();
+}
+
+export async function updateHeroBannersApi(data: any) {
+  return fetchWithAuth<any>('/admin/hero-banners', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+// ==========================================
+// HOMEPAGE SECTIONS API
+// ==========================================
+export async function getHomepageSectionsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/homepage-sections`);
+  return res.json();
+}
+
+export async function updateHomepageSectionsApi(data: any) {
+  return fetchWithAuth<any>('/admin/homepage-sections', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+// ==========================================
+// NAV MENU API
+// ==========================================
+export async function getNavMenuApi() {
+  const res = await fetch(`${API_BASE_URL}/public/nav-menu`);
+  return res.json();
+}
+
+export async function updateNavMenuApi(data: any) {
+  return fetchWithAuth<any>('/admin/nav-menu', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+// ==========================================
+// SEO SETTINGS API
+// ==========================================
+export async function getSEOSettingsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/seo`);
+  return res.json();
+}
+
+export async function updateSEOSettingsApi(data: any) {
+  return fetchWithAuth<any>('/admin/seo', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+// ==========================================
+// PROGRAMS API
+// ==========================================
+export async function getProgramsApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/programs?limit=100');
+}
+export async function createProgramApi(data: any) {
+  return fetchWithAuth<any>('/admin/programs', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateProgramApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/programs/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteProgramApi(id: string) {
+  return fetchWithAuth<any>(`/admin/programs/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
+// ACHIEVEMENTS API
+// ==========================================
+export async function getAchievementsApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/achievements?limit=100');
+}
+export async function createAchievementApi(data: any) {
+  return fetchWithAuth<any>('/admin/achievements', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateAchievementApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/achievements/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteAchievementApi(id: string) {
+  return fetchWithAuth<any>(`/admin/achievements/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
+// STORIES API
+// ==========================================
+export async function getStoriesApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/stories?limit=100');
+}
+export async function createStoryApi(data: any) {
+  return fetchWithAuth<any>('/admin/stories', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateStoryApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/stories/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteStoryApi(id: string) {
+  return fetchWithAuth<any>(`/admin/stories/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
+// INSTRUCTORS API
+// ==========================================
+export async function getInstructorsApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/instructors?limit=100');
+}
+export async function createInstructorApi(data: any) {
+  return fetchWithAuth<any>('/admin/instructors', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateInstructorApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/instructors/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteInstructorApi(id: string) {
+  return fetchWithAuth<any>(`/admin/instructors/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
+// LOCATIONS API
+// ==========================================
+export async function getLocationsApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/locations?limit=100');
+}
+export async function createLocationApi(data: any) {
+  return fetchWithAuth<any>('/admin/locations', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateLocationApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/locations/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteLocationApi(id: string) {
+  return fetchWithAuth<any>(`/admin/locations/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
+// FAQS API
+// ==========================================
+export async function getFaqsApi() {
+  return fetchWithAuth<PaginatedResponse<any>>('/admin/faqs?limit=100');
+}
+export async function createFaqApi(data: any) {
+  return fetchWithAuth<any>('/admin/faqs', { method: 'POST', body: JSON.stringify(data) });
+}
+export async function updateFaqApi(id: string, data: any) {
+  return fetchWithAuth<any>(`/admin/faqs/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+}
+export async function deleteFaqApi(id: string) {
+  return fetchWithAuth<any>(`/admin/faqs/${id}`, { method: 'DELETE' });
+}
+
+// ==========================================
 // IMAGE UPLOAD API
 // ==========================================
 export async function uploadImageApi(filename: string, fileData: string) {

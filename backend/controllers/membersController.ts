@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
+import { isMongoConnected } from '../config/mongodb.js';
+import { Member } from '../models/Member.js';
 
 export const getMembers = async (req: Request, res: Response) => {
   try {
@@ -51,20 +53,42 @@ export const createMember = async (req: Request, res: Response) => {
   try {
     const { fullName, email, phone, preferredBranch, program } = req.body;
 
-    if (!fullName || !phone) {
+    if (!fullName || !fullName.trim()) {
       return res.status(400).json({
         success: false,
-        error: 'Full name and phone number are required.',
+        error: 'Full name is required.',
       });
     }
 
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Phone number is required.',
+      });
+    }
+
+    const cleanEmail = email ? email.trim().toLowerCase() : '';
+
+    // Check for duplicate active email if provided
+    if (cleanEmail && isMongoConnected()) {
+      const existing = await (Member as any).findOne({ email: cleanEmail, status: { $ne: 'rejected' } });
+      if (existing) {
+        return res.status(400).json({
+          success: false,
+          error: 'An application or member record already exists with this email address.',
+        });
+      }
+    }
+
     const newMember = await dataStore.create('members.json', {
-      fullName,
-      email: email || '',
-      phone,
+      fullName: fullName.trim(),
+      email: cleanEmail,
+      phone: phone.trim(),
+      division: req.body.division || 'Junior Karate',
+      goals: req.body.goals || '',
       age: req.body.age ? Number(req.body.age) : 18,
       beltRank: req.body.beltRank || 'White Belt',
-      preferredBranch: preferredBranch || 'Central Honbu Dojo, Mumbai',
+      preferredBranch: preferredBranch || 'Central Honbu Dojo, Chennai',
       program: program || 'Shotokan Karate Beginners',
       status: req.body.status || 'pending',
       experienceYears: req.body.experienceYears ? Number(req.body.experienceYears) : 0,
