@@ -17,7 +17,7 @@ export const MasterAchievements: React.FC = () => {
     },
     {
       title: 'International Certifications',
-      count: '8th Dan WKF',
+      count: '5th Dan Black Belt',
       desc: 'Formally accredited by international Dan grading boards and World Karate Federation referee panels.',
       icon: ShieldCheck,
       badge: 'MASTER RANK',

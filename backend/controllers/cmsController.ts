@@ -4,7 +4,7 @@ import { recordActivityLog } from '../utils/activityLogger.js';
 
 const INITIAL_SITE_SETTINGS = {
   associationName: 'Funakoshi Shotokan Karate Association International (FSKAI)',
-  chiefInstructor: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)',
+  chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt',
   contactPhone: '+91 98400 12345',
   contactEmail: 'info@fskai.org',
   mainAddress: 'FSKAI Central Honbu Dojo, Anna Nagar West, Chennai, TN 600040',

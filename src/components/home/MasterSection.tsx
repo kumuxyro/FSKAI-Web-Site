@@ -44,7 +44,7 @@ export const MasterSection: React.FC = () => {
               <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/30 to-transparent" />
               
               <div className="absolute bottom-6 left-6 right-6">
-                <Badge variant="red" className="mb-2">8th Dan Black Belt</Badge>
+                <Badge variant="red" className="mb-2">5th Dan Black Belt</Badge>
                 <h3 className="text-3xl sm:text-4xl font-display-sports font-black text-white uppercase tracking-tight">
                   {ACADEMY_INFO.masterName}
                 </h3>

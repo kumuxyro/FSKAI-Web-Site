@@ -5,17 +5,25 @@ import { Button } from '../common/Button';
 import { ArrowRight, Phone, ShieldCheck, Flame } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const JoinCTASection: React.FC = () => {
   const { openTrialModal } = useNavigation();
+  const { getSlotImage } = useSiteMedia();
+  const ctaMedia = getSlotImage(
+    'home_join_cta_banner',
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000',
+    'Cinematic Martial Arts Action'
+  );
 
   return (
     <section className="relative py-28 overflow-hidden bg-[#050505]" id="join">
       {/* Background Cinematic Image Placeholder */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000"
-          alt="Cinematic Martial Arts Action"
+          src={ctaMedia.url}
+          alt={ctaMedia.alt}
+          loading="lazy"
           className="w-full h-full object-cover filter contrast-125 brightness-30 scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-[#050505]" />

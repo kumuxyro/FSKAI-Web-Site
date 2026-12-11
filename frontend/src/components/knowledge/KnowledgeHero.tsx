@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, Compass, ChevronDown, Award, Shield, Sparkles } from 'lucide-react';
 import { Button } from '../common/Button';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 interface KnowledgeHeroProps {
   onStartLearning: () => void;
@@ -12,13 +13,20 @@ export const KnowledgeHero: React.FC<KnowledgeHeroProps> = ({
   onStartLearning,
   onExploreTopics
 }) => {
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'belt_progression_banner',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000',
+    'Shotokan Karate Dojo'
+  );
   return (
     <section className="relative min-h-[100dvh] -mt-16 flex flex-col items-center justify-center py-16 px-4 sm:px-6 lg:px-12 overflow-hidden bg-[#050505] text-[#FFFFFF]">
       {/* Background Image with Cinematic Overlay */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
-          alt="Shotokan Karate Dojo"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover object-center opacity-30 scale-105 transition-transform duration-1000"
         />
         {/* Multi-stage Dark Gradients */}

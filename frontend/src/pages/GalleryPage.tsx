@@ -13,9 +13,11 @@ import { MediaLightbox } from '../components/media/MediaLightbox';
 import { VideoModal } from '../components/media/VideoModal';
 import { ACADEMY_INFO } from '../constants/academy';
 import { useAdminCMS } from '../contexts/AdminCMSContext';
+import { useSiteMedia } from '../contexts/SiteMediaContext';
 
 export const GalleryPage: React.FC = () => {
   const { media: cmsMedia } = useAdminCMS();
+  const { collections, publishedMedia } = useSiteMedia();
   const [activeCategory, setActiveCategory] = useState<MediaCategory>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -192,21 +194,67 @@ export const GalleryPage: React.FC = () => {
 
   const combinedPhotos = useMemo<PhotoMediaItem[]>(() => {
     const aspects: PhotoMediaItem['aspect'][] = ['wide', 'tall', 'square'];
+    const mapCategoryToGalleryFilter = (cat: string): string => {
+      const upper = (cat || '').toUpperCase();
+      if (upper.includes('CHAMPION')) return 'CHAMPIONSHIPS';
+      if (upper.includes('SEMINAR')) return 'SEMINARS';
+      if (upper.includes('EVENT')) return 'EVENTS';
+      if (upper.includes('GRAD') || upper.includes('BELT') || upper.includes('ACHIEVE')) return 'GRADUATION';
+      if (upper.includes('WORKSHOP')) return 'WORKSHOPS';
+      return 'TRAINING';
+    };
+
+    const gallerySlotAssets = [
+      ...(collections.training_gallery || []),
+      ...(collections.championships_gallery || []),
+      ...(collections.events_gallery || []),
+      ...(collections.student_achievements_gallery || []),
+      ...publishedMedia.filter((m) =>
+        ['Training Gallery', 'Championships', 'Events & Seminars', 'Student Achievements', 'Training Programs'].includes(m.category)
+      ),
+    ];
+
+    const seenIds = new Set<string>();
+    const managedPhotoItems: PhotoMediaItem[] = [];
+    for (const m of gallerySlotAssets) {
+      if (!m || !m.url || seenIds.has(m.mediaId)) continue;
+      seenIds.add(m.mediaId);
+      managedPhotoItems.push({
+        id: m.mediaId,
+        title: m.title,
+        category: mapCategoryToGalleryFilter(m.category),
+        event: m.caption || m.category || 'FSKAI Official Gallery',
+        date: m.updatedAt ? String(m.updatedAt).split('T')[0] : '2026',
+        image: m.optimizedUrl || m.url,
+        aspect: aspects[managedPhotoItems.length % aspects.length],
+        location: 'FSKAI Dojo',
+      });
+    }
+
     const cmsPhotoItems: PhotoMediaItem[] = cmsMedia
       .filter((m) => m.status !== 'draft' && m.status !== 'archived' && m.type !== 'video' && m.url)
       .map((m, idx) => ({
         id: m.id,
         title: m.title,
-        category: (m.category || 'EVENTS').toUpperCase(),
+        category: mapCategoryToGalleryFilter(m.category || 'EVENTS'),
         event: m.category || 'FSKAI Official Gallery',
         date: m.uploadedAt || '2026',
         image: m.url,
         aspect: aspects[idx % aspects.length],
         location: 'FSKAI Dojo',
       }));
-    const cmsTitles = new Set(cmsPhotoItems.map((p) => p.title.trim().toLowerCase()));
-    return [...cmsPhotoItems, ...allPhotos.filter((p) => !cmsTitles.has(p.title.trim().toLowerCase()))];
-  }, [cmsMedia]);
+
+    const merged = [...managedPhotoItems];
+    const existingTitles = new Set(merged.map((p) => p.title.trim().toLowerCase()));
+    for (const item of [...cmsPhotoItems, ...allPhotos]) {
+      const key = item.title.trim().toLowerCase();
+      if (!existingTitles.has(key)) {
+        existingTitles.add(key);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [collections, publishedMedia, cmsMedia]);
 
   // Filtering Logic
   const filteredPhotos = useMemo(() => {

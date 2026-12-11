@@ -9,7 +9,9 @@ import { isMongoConnected } from '../config/mongodb.js';
 import { AuthenticatedRequest, AdminRoleType, getJwtSecret } from '../middleware/auth.js';
 import { recordActivityLog } from '../utils/activityLogger.js';
 
-const LOCAL_ADMINS_FILE = path.join(process.cwd(), 'backend', 'data', 'admins.json');
+const LOCAL_ADMINS_FILE = process.env.VERCEL
+  ? path.resolve('/tmp', 'fskai-data', 'admins.json')
+  : path.join(process.cwd(), 'backend', 'data', 'admins.json');
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop';
 const ALLOWED_ROLES: AdminRoleType[] = ['Super Admin', 'Content Editor', 'Event Manager'];

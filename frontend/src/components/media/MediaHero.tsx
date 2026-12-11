@@ -2,8 +2,15 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown, Play, Sparkles, Image as ImageIcon, Video, Trophy, Shield } from 'lucide-react';
 import { Badge } from '../common/Badge';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const MediaHero: React.FC = () => {
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'gallery_hero_banner',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000',
+    'FSKAI Media Center Cinematic Background'
+  );
   const scrollToContent = () => {
     const filterElem = document.getElementById('media-filter-bar');
     if (filterElem) {
@@ -16,8 +23,9 @@ export const MediaHero: React.FC = () => {
       {/* Background Image Container */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
-          alt="FSKAI Media Center Cinematic Background"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover filter contrast-125 brightness-40 scale-105 transform hover:scale-110 transition-transform duration-1000"
         />
         {/* Layered Overlays */}

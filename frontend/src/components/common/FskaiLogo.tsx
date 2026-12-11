@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 interface FskaiLogoProps {
   className?: string;
@@ -13,6 +14,13 @@ export const FskaiLogo: React.FC<FskaiLogoProps> = ({
   customSizeClass,
   showGlow = false,
 }) => {
+  const { getSlotImage } = useSiteMedia();
+  const logoMedia = getSlotImage(
+    'site_logo',
+    '/fskai-logo.svg',
+    'FSKAI Official Shotokan Tiger Emblem'
+  );
+
   // Sizing matrix with exact aspect ratio (1:1 circular logo)
   const sizeClasses = {
     xs: 'w-7 h-7 sm:w-8 sm:h-8',
@@ -36,8 +44,8 @@ export const FskaiLogo: React.FC<FskaiLogoProps> = ({
 
       {/* Official FSKAI Shotokan Tiger Logo Image */}
       <img
-        src="/fskai-logo.svg"
-        alt="FSKAI Official Shotokan Tiger Emblem"
+        src={logoMedia.url}
+        alt={logoMedia.alt}
         className="w-full h-full object-contain rounded-full shadow-md drop-shadow-[0_0_12px_rgba(229,9,20,0.4)] transition-transform duration-300 hover:scale-105"
         referrerPolicy="no-referrer"
         loading="eager"

@@ -167,7 +167,7 @@ export const AdminInstructorsPage: React.FC = () => {
                 type="text"
                 value={formData.danRank}
                 onChange={(e) => setFormData({ ...formData, danRank: e.target.value })}
-                placeholder="e.g. 8th Dan Black Belt"
+                placeholder="e.g. 5th Dan Black Belt"
                 className="w-full px-3.5 py-2 bg-[#18181B] border border-white/10 rounded-xl text-xs text-white focus:outline-none"
               />
             </AdminFormField>

@@ -5,29 +5,42 @@ import { Button } from '../common/Button';
 import { Link } from 'react-router-dom';
 import { FskaiLogo } from '../common/FskaiLogo';
 import { useAdminCMS } from '../../contexts/AdminCMSContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
-export const HeroSection: React.FC = () => {
+interface HeroSectionProps {
+  isSecondScreen?: boolean;
+}
+
+export const HeroSection: React.FC<HeroSectionProps> = ({ isSecondScreen = false }) => {
   const { heroBanners } = useAdminCMS();
+  const { getSlotImage } = useSiteMedia();
   const activeBanner =
     heroBanners.find((b) => b.status === 'published') ||
     heroBanners.find((b) => b.status !== 'draft' && b.status !== 'archived') ||
     heroBanners[0];
-  const heroBgImage =
+  const fallbackBg =
     activeBanner?.bgImage ||
     'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000';
+  const slotMedia = getSlotImage(
+    'home_discipline_hero',
+    fallbackBg,
+    'Cinematic Martial Arts Background'
+  );
+  const heroBgImage = slotMedia.url;
   const heroSubtitle =
     activeBanner?.subtitle ||
-    'Building character through Shotokan Karate and Martial Arts Excellence.';
-  const heroCtaText = activeBanner?.ctaPrimaryText || 'Meet Our Master';
+    "Join India's premier authentic Shotokan Karate association under Hanshi Sunil Gavaskar.";
+  const heroCtaText = activeBanner?.ctaPrimaryText || 'Claim Free Trial Session';
   const heroCtaLink =
     activeBanner?.ctaPrimaryLink && !activeBanner.ctaPrimaryLink.toLowerCase().startsWith('/admin')
       ? activeBanner.ctaPrimaryLink
-      : '/master';
+      : '/contact';
 
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
-  // Scroll indicator state based on localStorage (shows ONLY once per user)
+  // Scroll indicator state based on localStorage (only when HeroSection is first screen)
   const [showScrollIndicator, setShowScrollIndicator] = useState<boolean>(() => {
+    if (isSecondScreen) return false;
     try {
       return !localStorage.getItem('heroScrollIndicatorSeen');
     } catch {
@@ -69,23 +82,28 @@ export const HeroSection: React.FC = () => {
 
   const scrollToContent = () => {
     dismissScrollIndicator();
-    const el = document.getElementById('who-we-are');
+    const el = document.getElementById('master');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
+  const HeadingTag = isSecondScreen ? 'h2' : 'h1';
+
   return (
     <section
       onMouseMove={handleMouseMove}
-      className="relative w-full min-h-[100dvh] -mt-16 flex flex-col justify-center items-center overflow-hidden bg-[#050505] select-none"
+      className={`relative w-full min-h-[100dvh] ${
+        isSecondScreen ? 'border-t border-white/5' : '-mt-16'
+      } flex flex-col justify-center items-center overflow-hidden bg-[#050505] select-none`}
       id="hero"
     >
-      {/* Background Image Placeholder with Dark Gradient & Vignette Overlay */}
+      {/* Background Image with Dark Gradient & Vignette Overlay */}
       <div className="absolute inset-0 z-0">
         <img
           src={heroBgImage}
-          alt="Cinematic Martial Arts Background"
+          alt={slotMedia.alt}
+          loading={isSecondScreen ? 'lazy' : 'eager'}
           className="w-full h-full object-cover filter contrast-125 brightness-40 saturate-50 scale-105 transform transition-transform duration-1000"
         />
         {/* Dark Vignette & Mesh Gradient */}
@@ -104,12 +122,13 @@ export const HeroSection: React.FC = () => {
       <div className="absolute inset-0 bg-grid-pattern opacity-30 z-0 pointer-events-none" />
 
       {/* Main Content Container - Perfectly vertically centered */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 text-center flex flex-col items-center justify-center w-full min-h-[100dvh] pt-20 pb-12 sm:pt-24 sm:pb-16 lg:pt-20 lg:pb-16">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 text-center flex flex-col items-center justify-center w-full min-h-[100dvh] py-16 sm:py-20 lg:py-20">
         
         {/* 1. FSKAI Official Logo Badge */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.8, ease: 'easeOut' }}
           className="inline-flex items-center gap-2.5 sm:gap-3 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-[#111111]/90 border border-[#2A2A2A] text-white text-[11px] sm:text-xs font-sans font-extrabold tracking-[0.2em] uppercase mb-4 sm:mb-6 shadow-2xl backdrop-blur-md"
         >
@@ -121,24 +140,26 @@ export const HeroSection: React.FC = () => {
         {/* 2. Main Hero Heading */}
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.9, delay: 0.2, ease: 'easeOut' }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.9, delay: 0.15, ease: 'easeOut' }}
           className="mb-4 sm:mb-5 max-w-5xl"
         >
-          <h1 className="font-display-sports font-black text-4xl sm:text-7xl md:text-8xl lg:text-9xl text-[#FFFFFF] uppercase tracking-tight leading-[0.88] text-balance">
+          <HeadingTag className="font-display-sports font-black text-4xl sm:text-7xl md:text-8xl lg:text-9xl text-[#FFFFFF] uppercase tracking-tight leading-[0.88] text-balance">
             DISCIPLINE. <br />
             <span className="text-[#E50914] red-gradient-text drop-shadow-[0_0_35px_rgba(229,9,20,0.4)]">
               HONOUR.
             </span> <br />
             EXCELLENCE.
-          </h1>
+          </HeadingTag>
         </motion.div>
 
         {/* 3. Subtitle */}
         <motion.p
           initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.4, ease: 'easeOut' }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.8, delay: 0.3, ease: 'easeOut' }}
           className="text-[#B3B3B3] text-sm sm:text-lg md:text-xl lg:text-2xl font-sans font-normal max-w-2xl sm:max-w-3xl mx-auto mb-6 sm:mb-8 lg:mb-10 leading-relaxed"
         >
           &ldquo;{heroSubtitle}&rdquo;
@@ -147,8 +168,9 @@ export const HeroSection: React.FC = () => {
         {/* 4. Action Button: Single Prominent CTA */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.6, ease: 'easeOut' }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.8, delay: 0.45, ease: 'easeOut' }}
           className="flex justify-center items-center w-full"
         >
           <Link to={heroCtaLink} className="w-full sm:w-auto">
@@ -164,7 +186,7 @@ export const HeroSection: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* Animated Scroll Indicator - Only shown once per user */}
+      {/* Animated Scroll Indicator - Only shown when first screen */}
       <AnimatePresence>
         {showScrollIndicator && (
           <motion.button

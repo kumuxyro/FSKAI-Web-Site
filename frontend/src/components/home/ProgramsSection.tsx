@@ -8,6 +8,7 @@ import { Button } from '../common/Button';
 import { ArrowRight, Clock, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useAdminCMS } from '../../contexts/AdminCMSContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 const DEFAULT_HOME_PROGRAMS = [
   {
@@ -63,6 +64,8 @@ const DEFAULT_HOME_PROGRAMS = [
 export const ProgramsSection: React.FC = () => {
   const { openTrialModal } = useNavigation();
   const { programs: cmsPrograms } = useAdminCMS();
+  const { getSlotCollection } = useSiteMedia();
+  const managedProgramPhotos = getSlotCollection('programs_showcase');
 
   const publishedCms = cmsPrograms
     .filter((p) => p.status !== 'draft' && p.status !== 'archived')
@@ -72,10 +75,22 @@ export const ProgramsSection: React.FC = () => {
       age: p.ageGroup || 'All Ages',
       tagline: p.beltRequirement || p.schedule || 'Shotokan Curriculum',
       description: p.description,
-      image: p.image || DEFAULT_HOME_PROGRAMS[i % DEFAULT_HOME_PROGRAMS.length].image,
+      image:
+        managedProgramPhotos[i]?.optimizedUrl ||
+        managedProgramPhotos[i]?.url ||
+        p.image ||
+        DEFAULT_HOME_PROGRAMS[i % DEFAULT_HOME_PROGRAMS.length].image,
+      alt: managedProgramPhotos[i]?.altText || p.title,
     }));
 
-  const programs = publishedCms.length > 0 ? publishedCms : DEFAULT_HOME_PROGRAMS;
+  const programs =
+    publishedCms.length > 0
+      ? publishedCms
+      : DEFAULT_HOME_PROGRAMS.map((p, i) => ({
+          ...p,
+          image: managedProgramPhotos[i]?.optimizedUrl || managedProgramPhotos[i]?.url || p.image,
+          alt: managedProgramPhotos[i]?.altText || p.title,
+        }));
 
   return (
     <Section variant="primary" id="programs">
@@ -107,7 +122,8 @@ export const ProgramsSection: React.FC = () => {
                   <div className="relative aspect-video overflow-hidden border-b border-[#2A2A2A]">
                     <img
                       src={prog.image}
-                      alt={prog.title}
+                      alt={prog.alt}
+                      loading="lazy"
                       className="w-full h-full object-cover filter contrast-125 group-hover:scale-105 transition-transform duration-700"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-transparent opacity-80" />

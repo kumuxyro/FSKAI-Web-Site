@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
+import { MasterHero } from '../components/master/MasterHero';
 import { HeroSection } from '../components/home/HeroSection';
-import { WhoWeAreSection } from '../components/home/WhoWeAreSection';
 import { MasterSection } from '../components/home/MasterSection';
 import { WhyFSKAISection } from '../components/home/WhyFSKAISection';
 import { ProgramsSection } from '../components/home/ProgramsSection';
@@ -19,11 +19,11 @@ export const HomePage: React.FC = () => {
 
   return (
     <main className="min-h-screen bg-[#050505] text-[#FFFFFF] overflow-x-hidden">
-      {/* SECTION 1: FULL SCREEN CINEMATIC HERO */}
-      <HeroSection />
+      {/* SCREEN 1: SENSEI SUNIL GAVASKAR HERO */}
+      <MasterHero scrollTargetId="hero" scrollLabel="Scroll" />
 
-      {/* SECTION 2: WHO WE ARE */}
-      <WhoWeAreSection />
+      {/* SCREEN 2: DISCIPLINE. HONOUR. EXCELLENCE. HERO */}
+      <HeroSection isSecondScreen />
 
       {/* SECTION 3: MEET OUR MASTER */}
       <MasterSection />

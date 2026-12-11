@@ -95,10 +95,43 @@ try {
   // ignore
 }
 
+function normalizeSunilRankInCache<T>(key: string, data: T): T {
+  const replaceEighthDan = (val: string) =>
+    val.replace(/8th\s*Dan(?:\s*Black\s*Belt)?(?:\s*\(Kyoshi\))?/gi, '5th Dan Black Belt');
+
+  if (key === 'instructors' && Array.isArray(data)) {
+    return data.map((item: any) =>
+      typeof item?.name === 'string' && /sunil\s+gavaskar/i.test(item.name) && typeof item.danRank === 'string' && /8th\s*dan/i.test(item.danRank)
+        ? { ...item, danRank: replaceEighthDan(item.danRank) }
+        : item
+    ) as unknown as T;
+  }
+
+  if (key === 'achievements' && Array.isArray(data)) {
+    return data.map((item: any) =>
+      typeof item?.athleteName === 'string' && /sunil\s+gavaskar/i.test(item.athleteName) && typeof item.rank === 'string' && /8th\s*dan/i.test(item.rank)
+        ? { ...item, rank: replaceEighthDan(item.rank) }
+        : item
+    ) as unknown as T;
+  }
+
+  if (key === 'siteSettings' && data && typeof data === 'object') {
+    const obj = data as any;
+    if (typeof obj.chiefInstructor === 'string' && /sunil\s+gavaskar/i.test(obj.chiefInstructor) && /8th\s*dan/i.test(obj.chiefInstructor)) {
+      return { ...obj, chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt' } as unknown as T;
+    }
+  }
+
+  return data;
+}
+
 function getStorage<T>(key: string, defaultValue: T): T {
   try {
     const raw = localStorage.getItem(CMS_STORAGE_KEY_PREFIX + key);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return normalizeSunilRankInCache(key, parsed);
+    }
   } catch (e) {
     console.error('Failed to parse CMS storage for key', key, e);
   }

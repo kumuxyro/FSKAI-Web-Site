@@ -17,7 +17,7 @@ export const AboutDifferentiators: React.FC = () => {
     {
       title: 'Professional Instructors',
       badge: 'MASTER PANELS',
-      desc: 'Coached by 3rd Dan to 8th Dan black belt instructors with international referee licenses and proven competitive track records.',
+      desc: 'Coached by 3rd Dan to 5th Dan black belt instructors with international referee licenses and proven competitive track records.',
       icon: UserCheck,
     },
     {

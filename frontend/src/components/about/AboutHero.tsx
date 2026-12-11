@@ -4,9 +4,16 @@ import { ChevronDown, Globe, Award, Shield, ArrowRight } from 'lucide-react';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const AboutHero: React.FC = () => {
   const { openTrialModal } = useNavigation();
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'about_hero_banner',
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000',
+    'FSKAI International Dojo Tatami'
+  );
 
   const scrollToContent = () => {
     const el = document.getElementById('who-we-are');
@@ -20,8 +27,9 @@ export const AboutHero: React.FC = () => {
       {/* Background Image Placeholder with Dark Vignette */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000"
-          alt="FSKAI International Dojo Tatami"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover filter contrast-125 brightness-30 scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/70 to-[#050505]/90" />

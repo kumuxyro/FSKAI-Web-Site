@@ -69,6 +69,26 @@ import {
 } from '../controllers/contactsController.js';
 
 import { uploadImage } from '../controllers/uploadController.js';
+import {
+  getPublicMedia,
+  streamPublicMediaUpdates,
+  serveMediaFile,
+  getAdminMediaList,
+  getAdminMediaStats,
+  getAdminMediaSlots,
+  getAdminMediaById,
+  uploadAdminMedia,
+  replaceAdminMediaFile,
+  updateAdminMediaDetails,
+  assignAdminMediaToSlot,
+  unassignAdminMediaFromSlot,
+  reorderAdminMedia,
+  deleteAdminMedia,
+  bulkDeleteAdminMedia,
+  mediaUploadRateLimiter,
+  handleMultipartArrayUpload,
+  handleMultipartSingleUpload,
+} from '../controllers/mediaController.js';
 import { getDashboardStats } from '../controllers/statsController.js';
 import {
   getAuditLogs,
@@ -134,6 +154,9 @@ router.get('/public/stories', storiesController.getPublicAll);
 router.get('/public/instructors', instructorsController.getPublicAll);
 router.get('/public/locations', locationsController.getPublicAll);
 router.get('/public/faqs', faqsController.getPublicAll);
+router.get('/public/media', getPublicMedia);
+router.get('/public/media/stream', streamPublicMediaUpdates);
+router.get('/media/file/:mediaId', serveMediaFile);
 
 // ==========================================
 // PRIVATE ADMIN AUTHENTICATION & BOOTSTRAP
@@ -249,8 +272,63 @@ router.post('/admin/faqs', requireRole('Super Admin', 'Content Editor'), faqsCon
 router.put('/admin/faqs/:id', requireRole('Super Admin', 'Content Editor'), faqsController.update);
 router.delete('/admin/faqs/:id', requireRole('Super Admin', 'Content Editor'), faqsController.delete);
 
-// File Image Upload
-router.post('/admin/upload', requireRole('Super Admin', 'Content Editor', 'Event Manager'), uploadImage);
+// File Image Upload (Legacy base64 uploader backed by MediaAsset & cloud storage)
+router.post(
+  '/admin/upload',
+  requireRole('Super Admin', 'Content Editor', 'Event Manager'),
+  mediaUploadRateLimiter,
+  uploadImage
+);
+
+// Centralized Real-Time Media Management System (Private Admin Only)
+router.get('/admin/media/stats', getAdminMediaStats);
+router.get('/admin/media/slots', getAdminMediaSlots);
+router.get('/admin/media', getAdminMediaList);
+router.get('/admin/media/:id', getAdminMediaById);
+router.post(
+  '/admin/media/upload',
+  requireRole('Super Admin', 'Content Editor', 'Event Manager'),
+  mediaUploadRateLimiter,
+  handleMultipartArrayUpload,
+  uploadAdminMedia
+);
+router.post(
+  '/admin/media/:id/replace',
+  requireRole('Super Admin', 'Content Editor'),
+  mediaUploadRateLimiter,
+  handleMultipartSingleUpload,
+  replaceAdminMediaFile
+);
+router.put(
+  '/admin/media/reorder',
+  requireRole('Super Admin', 'Content Editor'),
+  reorderAdminMedia
+);
+router.post(
+  '/admin/media/assign',
+  requireRole('Super Admin', 'Content Editor'),
+  assignAdminMediaToSlot
+);
+router.delete(
+  '/admin/media/assign',
+  requireRole('Super Admin', 'Content Editor'),
+  unassignAdminMediaFromSlot
+);
+router.post(
+  '/admin/media/bulk-delete',
+  requireRole('Super Admin', 'Content Editor'),
+  bulkDeleteAdminMedia
+);
+router.put(
+  '/admin/media/:id',
+  requireRole('Super Admin', 'Content Editor'),
+  updateAdminMediaDetails
+);
+router.delete(
+  '/admin/media/:id',
+  requireRole('Super Admin', 'Content Editor'),
+  deleteAdminMedia
+);
 
 // Activity / Audit Logs (All admins can view; only Super Admin can delete/clear)
 router.get('/admin/logs', getAuditLogs);

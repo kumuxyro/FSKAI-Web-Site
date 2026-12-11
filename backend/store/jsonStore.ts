@@ -43,7 +43,9 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-const DATA_DIR = path.join(process.cwd(), 'backend', 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.resolve('/tmp', 'fskai-data')
+  : path.join(process.cwd(), 'backend', 'data');
 
 // Initial seed data
 const SEED_MEMBERS = [
@@ -296,6 +298,30 @@ export class JsonDataStore {
       }
     } catch (err) {
       console.warn('Mongo seed notice:', err);
+    }
+  }
+
+  /**
+   * Idempotently normalize any pre-existing database records for Sensei Sunil Gavaskar
+   * that still reference 8th Dan -> 5th Dan Black Belt (without touching other instructors).
+   */
+  public async normalizeMasterBeltRankInDb() {
+    if (!isMongoConnected()) return;
+    try {
+      await (SiteSettings as any).updateMany(
+        { chiefInstructor: { $regex: /sunil\s+gavaskar.*8th\s*dan/i } },
+        { $set: { chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt' } }
+      );
+      await (Instructor as any).updateMany(
+        { name: { $regex: /sunil\s+gavaskar/i }, danRank: { $regex: /8th\s*dan/i } },
+        { $set: { danRank: '5th Dan Black Belt' } }
+      );
+      await (Achievement as any).updateMany(
+        { athleteName: { $regex: /sunil\s+gavaskar/i }, rank: { $regex: /8th\s*dan/i } },
+        { $set: { rank: '5th Dan Black Belt' } }
+      );
+    } catch (err) {
+      console.warn('Master belt rank DB sync notice:', err);
     }
   }
 
@@ -564,7 +590,7 @@ export class JsonDataStore {
             return {
               academyName: 'Funakoshi Shotokan Karate Association India',
               associationName: 'Funakoshi Shotokan Karate Association International (FSKAI)',
-              chiefInstructor: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)',
+              chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt',
               contactPhone: '+91 98400 12345',
               contactEmail: 'info@fskai.org',
               mainAddress: 'FSKAI Central Honbu Dojo, Anna Nagar West, Chennai, TN 600040',

@@ -153,7 +153,7 @@ const SiteSettingsSchema = new Schema(
     key: { type: String, default: 'global_site_settings', unique: true },
     academyName: { type: String, default: 'Funakoshi Shotokan Karate Association India' },
     associationName: { type: String, default: 'Funakoshi Shotokan Karate Association International (FSKAI)' },
-    chiefInstructor: { type: String, default: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)' },
+    chiefInstructor: { type: String, default: 'Sensei Sunil Gavaskar – 5th Dan Black Belt' },
     contactPhone: { type: String, default: '+91 98400 12345' },
     contactEmail: { type: String, default: 'info@fskai.org' },
     mainAddress: { type: String, default: 'FSKAI Central Honbu Dojo, Anna Nagar West, Chennai, TN 600040' },

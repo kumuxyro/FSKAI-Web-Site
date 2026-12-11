@@ -411,7 +411,7 @@ export const INSTRUCTOR_SPOTLIGHT: InstructorItem[] = [
     id: 'inst-1',
     name: 'Sensei Sunil Gavaskar',
     role: 'Founder & Chief Instructor | SKIF International Delegate',
-    danRank: '8th Dan Black Belt (Kyoshi)',
+    danRank: '5th Dan Black Belt',
     experienceYears: 30,
     teachingPhilosophy: 'Karate begins and ends with respect. Champions are forged in the unseen hours of quiet repetition and unwavering discipline.',
     achievements: [

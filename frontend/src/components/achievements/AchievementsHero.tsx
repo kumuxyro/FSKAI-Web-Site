@@ -4,9 +4,16 @@ import { ChevronDown, Trophy, Medal, Crown, Sparkles, ArrowRight } from 'lucide-
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const AchievementsHero: React.FC = () => {
   const { openTrialModal } = useNavigation();
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'championships_hero_banner',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000',
+    'FSKAI International Championship Arena'
+  );
 
   const scrollToHighlights = () => {
     const el = document.getElementById('achievement-highlights');
@@ -20,8 +27,9 @@ export const AchievementsHero: React.FC = () => {
       {/* Background Image with Dark Vignette & Red Light Flares */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
-          alt="FSKAI International Championship Arena"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover filter contrast-125 brightness-25 scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/60 to-[#050505]/90" />

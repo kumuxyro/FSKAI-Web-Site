@@ -9,9 +9,11 @@ import { Award, ShieldCheck, ArrowRight, Flame, Trophy, Users, Clock } from 'luc
 import { Link } from 'react-router-dom';
 import { ACADEMY_INFO, TRIBUTE_COPY } from '../../constants/academy';
 import { useAdminCMS } from '../../contexts/AdminCMSContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const MasterSection: React.FC = () => {
   const { instructors, siteSettings } = useAdminCMS();
+  const { getSlotImage } = useSiteMedia();
   const leadInstructor =
     instructors.find(
       (i) =>
@@ -20,11 +22,17 @@ export const MasterSection: React.FC = () => {
     ) || instructors.find((i) => i.status !== 'draft');
 
   const masterName = leadInstructor?.name || ACADEMY_INFO.masterName;
-  const masterRank = leadInstructor?.danRank || '8th Dan Black Belt';
+  const masterRank = leadInstructor?.danRank || '5th Dan Black Belt';
   const masterRole = leadInstructor?.role || 'International President & Master';
-  const masterPhoto =
+  const defaultMasterPhoto =
     leadInstructor?.image ||
     'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000';
+  const senseiPortrait = getSlotImage(
+    'sensei_profile_portrait',
+    defaultMasterPhoto,
+    `${masterName} - President FSKAI`
+  );
+  const masterPhoto = senseiPortrait.url;
   const masterBio =
     leadInstructor?.teachingPhilosophy ||
     'Sensei Sunil Gavaskar has devoted over three decades to building physical power, mental composure, and championship pedigree across Asia and internationally. Under his vision, FSKAI has trained thousands of disciplined martial artists, certified international referees, and fielded national championship squads.';
@@ -57,7 +65,8 @@ export const MasterSection: React.FC = () => {
             <div className="relative rounded-2xl overflow-hidden border border-[#2A2A2A] shadow-2xl group">
               <img
                 src={masterPhoto}
-                alt={`${masterName} - President FSKAI`}
+                alt={senseiPortrait.alt}
+                loading="lazy"
                 className="w-full h-[580px] object-cover filter contrast-125 brightness-95 group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/30 to-transparent" />

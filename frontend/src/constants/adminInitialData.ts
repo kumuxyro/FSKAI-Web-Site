@@ -229,7 +229,7 @@ export const INITIAL_ACHIEVEMENTS: AchievementCMSItem[] = [
     athleteName: 'Hanshi Sunil Gavaskar',
     year: 2023,
     category: 'Special Honor',
-    rank: '8th Dan Black Belt',
+    rank: '5th Dan Black Belt',
     description: 'Conferred by the International Martial Arts Federation for 40+ years of dedicated Shotokan promotion.',
     image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=1200&auto=format&fit=crop',
     status: 'published',
@@ -276,7 +276,7 @@ export const INITIAL_INSTRUCTORS: InstructorCMSItem[] = [
     id: 'ins-1',
     name: 'Hanshi Sunil Gavaskar',
     role: 'Founder & Grandmaster',
-    danRank: '8th Dan Black Belt',
+    danRank: '5th Dan Black Belt',
     experienceYears: 42,
     teachingPhilosophy: 'Preserving true Shotokan budo spirit while nurturing modern athletic precision.',
     specialty: 'Advanced Bunkai, Master Katas & Ki Flow',
@@ -419,7 +419,7 @@ export const INITIAL_SEO_SETTINGS: SEOSettingsCMS = {
 
 export const INITIAL_SITE_SETTINGS: SiteSettingsCMS = {
   associationName: 'Funakoshi Shotokan Karate Association International (FSKAI)',
-  chiefInstructor: 'Hanshi Sunil Gavaskar (8th Dan Black Belt)',
+  chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt',
   contactPhone: '+91 98400 12345',
   contactEmail: 'info@fskai.org',
   mainAddress: 'FSKAI Central Honbu Dojo, Anna Nagar West, Chennai, TN 600040',

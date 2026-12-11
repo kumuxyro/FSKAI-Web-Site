@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Mail, User, ArrowRight, Eye, EyeOff, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAdminAuth } from '../../contexts/AdminAuthContext';
 import { getAdminSetupStatusApi } from '../../services/api';
@@ -7,6 +7,14 @@ import { getAdminSetupStatusApi } from '../../services/api';
 export const AdminLoginPage: React.FC = () => {
   const { login, setupInitialAdmin, isAuthenticated } = useAdminAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedFrom = (location.state as { from?: string } | null)?.from;
+  const postLoginTarget =
+    typeof requestedFrom === 'string' &&
+    requestedFrom.startsWith('/admin/') &&
+    requestedFrom !== '/admin/login'
+      ? requestedFrom
+      : '/admin/dashboard';
 
   const [needsSetup, setNeedsSetup] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
@@ -43,7 +51,7 @@ export const AdminLoginPage: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/admin/dashboard', { replace: true });
+      navigate(postLoginTarget, { replace: true });
       return;
     }
 
@@ -64,7 +72,7 @@ export const AdminLoginPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, postLoginTarget]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +114,7 @@ export const AdminLoginPage: React.FC = () => {
       setLoading(false);
 
       if (result.success) {
-        navigate('/admin/dashboard', { replace: true });
+        navigate(postLoginTarget, { replace: true });
       } else {
         setError(result.error || 'Setup failed');
       }
@@ -118,7 +126,7 @@ export const AdminLoginPage: React.FC = () => {
     setLoading(false);
 
     if (result.success) {
-      navigate('/admin/dashboard', { replace: true });
+      navigate(postLoginTarget, { replace: true });
     } else {
       setError(result.error || 'Authentication failed');
     }

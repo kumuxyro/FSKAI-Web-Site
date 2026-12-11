@@ -91,7 +91,7 @@ export const UPCOMING_EVENTS: UpcomingEvent[] = [
     image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1200',
     description: 'The premier national Shotokan karate spectacle bringing together 2,500+ elite athletes across 48 state contingents competing in WKF standard Kata and electronic Kumite.',
     isFeatured: true,
-    chiefInstructor: 'Sensei Sunil Gavaskar (8th Dan Black Belt)',
+    chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt',
     fee: '₹1,500 per entry',
     prizes: '₹5,000,000 Total Prize Pool & National Selection Team Badges',
   },
@@ -265,7 +265,7 @@ export const CALENDAR_EVENTS: CalendarEvent[] = [
 
 export const FEATURED_SEMINAR = {
   title: 'ANNUAL INTERNATIONAL SHOTOKAN MASTERCLASS 2026',
-  subtitle: 'Conducted by Chief Instructor Sensei Sunil Gavaskar (8th Dan)',
+  subtitle: 'Conducted by Chief Instructor Sensei Sunil Gavaskar – 5th Dan Black Belt',
   instructor: 'Sensei Sunil Gavaskar',
   instructorTitle: 'Founder & Chief Instructor | SKIF International Delegate',
   instructorImage: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800',

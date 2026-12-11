@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { NavigationProvider } from './contexts/NavigationContext';
 import { AdminAuthProvider } from './contexts/AdminAuthContext';
 import { AdminCMSProvider } from './contexts/AdminCMSContext';
+import { SiteMediaProvider } from './contexts/SiteMediaContext';
 import { AppRoutes } from './routes/AppRoutes';
 
 export function App() {
@@ -10,9 +11,11 @@ export function App() {
     <BrowserRouter>
       <AdminAuthProvider>
         <AdminCMSProvider>
-          <NavigationProvider>
-            <AppRoutes />
-          </NavigationProvider>
+          <SiteMediaProvider>
+            <NavigationProvider>
+              <AppRoutes />
+            </NavigationProvider>
+          </SiteMediaProvider>
         </AdminCMSProvider>
       </AdminAuthProvider>
     </BrowserRouter>

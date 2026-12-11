@@ -3,8 +3,12 @@ import { motion } from 'motion/react';
 import { Award, Shield, CheckCircle2, Sparkles, BookOpen, HeartHandshake } from 'lucide-react';
 import { INSTRUCTOR_SPOTLIGHT } from '../../constants/stories';
 import { Badge } from '../common/Badge';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const InstructorSpotlight: React.FC = () => {
+  const { getSlotImage, getSlotCollection } = useSiteMedia();
+  const managedInstructorPhotos = getSlotCollection('instructors_gallery');
+  const senseiPortrait = getSlotImage('sensei_profile_portrait', INSTRUCTOR_SPOTLIGHT[0]?.image || '');
   return (
     <section className="py-20 bg-[#0A0A0A] relative border-t border-b border-neutral-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -36,8 +40,15 @@ export const InstructorSpotlight: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 mb-6">
                   <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shrink-0 border-2 border-red-600/80 shadow-xl">
                     <img
-                      src={inst.image}
+                      src={
+                        /sunil\s+gavaskar/i.test(inst.name) && senseiPortrait.mediaId
+                          ? senseiPortrait.url
+                          : managedInstructorPhotos[index]?.optimizedUrl ||
+                            managedInstructorPhotos[index]?.url ||
+                            inst.image
+                      }
                       alt={inst.name}
+                      loading="lazy"
                       className="w-full h-full object-cover object-top"
                     />
                   </div>

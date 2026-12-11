@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Trophy, Award, Users, ArrowRight, Sparkles, Star } from 'lucide-react';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 interface StoriesHeroProps {
   onExploreClick: () => void;
@@ -13,13 +14,20 @@ export const StoriesHero: React.FC<StoriesHeroProps> = ({
   onExploreClick,
   onSubmitStoryClick,
 }) => {
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'stories_hero_banner',
+    'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000',
+    'FSKAI Champions'
+  );
   return (
     <section className="relative min-h-[85vh] flex items-center justify-center pt-24 pb-16 overflow-hidden bg-[#050505]">
       {/* Background Hero Image with Dark Overlay */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000"
-          alt="FSKAI Champions"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover object-center opacity-25 scale-105 filter brightness-75 blur-[1px]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent" />

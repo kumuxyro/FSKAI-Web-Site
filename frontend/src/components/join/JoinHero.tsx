@@ -2,8 +2,15 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown, Sparkles, Send, Shield, Award, Phone } from 'lucide-react';
 import { Button } from '../common/Button';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const JoinHero: React.FC = () => {
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'join_hero_banner',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000',
+    'JOIN FSKAI International Karate Association'
+  );
   const scrollToAdmission = () => {
     const formElem = document.getElementById('online-admission-form');
     if (formElem) {
@@ -23,8 +30,9 @@ export const JoinHero: React.FC = () => {
       {/* Background Cinematic Image */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
-          alt="JOIN FSKAI International Karate Association"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover filter contrast-125 brightness-35 scale-105 transform hover:scale-110 transition-transform duration-1000"
         />
         {/* Layered Overlays */}

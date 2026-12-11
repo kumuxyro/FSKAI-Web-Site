@@ -1,0 +1,783 @@
+[
+  {
+    "id": "med_seed_home_sensei_hero",
+    "mediaId": "med_seed_home_sensei_hero",
+    "title": "Sensei Sunil Gavaskar – Homepage Hero",
+    "caption": "5th Dan Black Belt • FSKAI International President",
+    "description": "Primary full-screen background photograph behind Sensei Sunil Gavaskar on the homepage and Master page hero.",
+    "altText": "Sensei Sunil Gavaskar Master Portrait",
+    "category": "Hero & Banners",
+    "tags": [
+      "Homepage",
+      "Hero & Banners",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "home_sensei_hero"
+    ],
+    "visibility": "published",
+    "displayOrder": 0,
+    "url": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "home_sensei_hero.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_home_discipline_hero",
+    "mediaId": "med_seed_home_discipline_hero",
+    "title": "FSKAI Headquarters – Discipline. Honour. Excellence.",
+    "caption": "FSKAI International Headquarters hero background",
+    "description": "Full-screen cinematic background for the Discipline. Honour. Excellence. hero section.",
+    "altText": "Cinematic Shotokan Martial Arts Background",
+    "category": "Hero & Banners",
+    "tags": [
+      "Homepage",
+      "Hero & Banners",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "home_discipline_hero"
+    ],
+    "visibility": "published",
+    "displayOrder": 1,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "home_discipline_hero.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_sensei_profile_portrait",
+    "mediaId": "med_seed_sensei_profile_portrait",
+    "title": "Sensei Sunil Gavaskar – Official Profile Portrait",
+    "caption": "Founder, President & Chief Instructor – 5th Dan Black Belt",
+    "description": "Featured vertical portrait of Sensei Sunil Gavaskar in the Meet Our Master section.",
+    "altText": "Sensei Sunil Gavaskar - President FSKAI",
+    "category": "Sensei & Leadership",
+    "tags": [
+      "Homepage",
+      "Sensei & Leadership",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "sensei_profile_portrait"
+    ],
+    "visibility": "published",
+    "displayOrder": 2,
+    "url": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "sensei_profile_portrait.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "test-admin",
+      "name": "Test Super Admin",
+      "email": "test@fskai.org"
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:51:48.080Z"
+  },
+  {
+    "id": "med_seed_sensei_biography_portrait",
+    "mediaId": "med_seed_sensei_biography_portrait",
+    "title": "Sensei Sunil Gavaskar – Biography Feature Portrait",
+    "caption": "35+ Years of Dedicated Shotokan Martial Arts Mastery",
+    "description": "Official biography photograph displayed on the Sensei Sunil Gavaskar Master Biography page.",
+    "altText": "Sensei Sunil Gavaskar Official Biography Portrait",
+    "category": "Sensei & Leadership",
+    "tags": [
+      "Master Biography",
+      "Sensei & Leadership",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "sensei_biography_portrait"
+    ],
+    "visibility": "published",
+    "displayOrder": 3,
+    "url": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "sensei_biography_portrait.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_about_hero_banner",
+    "mediaId": "med_seed_about_hero_banner",
+    "title": "About FSKAI – International Dojo Banner",
+    "caption": "Funakoshi Shotokan Karate Association International",
+    "description": "Full-width hero banner on the About FSKAI & Philosophy page.",
+    "altText": "FSKAI International Dojo Tatami",
+    "category": "About FSKAI",
+    "tags": [
+      "About FSKAI",
+      "About FSKAI",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "about_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 4,
+    "url": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "about_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_about_who_we_are_photo",
+    "mediaId": "med_seed_about_who_we_are_photo",
+    "title": "About FSKAI – Official Charter Feature",
+    "caption": "Internationally accredited Shotokan Karate federation",
+    "description": "Featured photo alongside the Mission, Vision & Purpose tabs on the About FSKAI page.",
+    "altText": "FSKAI International Dojo Standards",
+    "category": "About FSKAI",
+    "tags": [
+      "About FSKAI",
+      "About FSKAI",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "about_who_we_are_photo"
+    ],
+    "visibility": "published",
+    "displayOrder": 5,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "about_who_we_are_photo.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_belt_progression_banner",
+    "mediaId": "med_seed_belt_progression_banner",
+    "title": "Belt Progression & Shotokan Knowledge Hub Banner",
+    "caption": "Kyu-to-Dan progression, Kata library and Shotokan philosophy",
+    "description": "Hero banner for the Belt Progression & Karate Knowledge Hub page.",
+    "altText": "Shotokan Karate Dojo Belt Progression",
+    "category": "Belt Progression",
+    "tags": [
+      "Belt Progression",
+      "Belt Progression",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "belt_progression_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 6,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "belt_progression_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_championships_hero_banner",
+    "mediaId": "med_seed_championships_hero_banner",
+    "title": "Championships & Hall of Fame Arena Banner",
+    "caption": "FSKAI National & International Championship victories",
+    "description": "Hero background on the Championships & Achievements Hall of Fame page.",
+    "altText": "FSKAI International Championship Arena",
+    "category": "Championships",
+    "tags": [
+      "Championships",
+      "Championships",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "championships_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 7,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "championships_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_events_hero_banner",
+    "mediaId": "med_seed_events_hero_banner",
+    "title": "Events & Tournaments Calendar Banner",
+    "caption": "Official FSKAI International Calendar",
+    "description": "Hero background for the Events, Tournaments & Seminars calendar page.",
+    "altText": "FSKAI International Tournaments & Seminars Arena",
+    "category": "Events & Seminars",
+    "tags": [
+      "Events & Activities",
+      "Events & Seminars",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "events_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 8,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "events_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_stories_hero_banner",
+    "mediaId": "med_seed_stories_hero_banner",
+    "title": "Student Achievements & Success Stories Banner",
+    "caption": "Forged in Discipline. Defined by Excellence.",
+    "description": "Hero banner for the Student Success Stories & Transformations page.",
+    "altText": "FSKAI Student Champions",
+    "category": "Student Achievements",
+    "tags": [
+      "Student Achievements",
+      "Student Achievements",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "stories_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 9,
+    "url": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "stories_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_gallery_hero_banner",
+    "mediaId": "med_seed_gallery_hero_banner",
+    "title": "FSKAI Media Center Hero Banner",
+    "caption": "Official Digital Archive of FSKAI",
+    "description": "Hero banner displayed at the top of the public Media Center & Photo Gallery page.",
+    "altText": "FSKAI Media Center Cinematic Background",
+    "category": "Training Gallery",
+    "tags": [
+      "Training Gallery",
+      "Training Gallery",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "gallery_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 10,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "gallery_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_join_hero_banner",
+    "mediaId": "med_seed_join_hero_banner",
+    "title": "Join Association – Official Membership Banner",
+    "caption": "Official International Membership Portal",
+    "description": "Hero banner on the Join Association / Online Admission Form page.",
+    "altText": "JOIN FSKAI International Karate Association",
+    "category": "Hero & Banners",
+    "tags": [
+      "Join Association",
+      "Hero & Banners",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "join_hero_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 11,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "join_hero_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_home_join_cta_banner",
+    "mediaId": "med_seed_home_join_cta_banner",
+    "title": "Homepage Join CTA Background",
+    "caption": "Start Your Martial Arts Journey Today",
+    "description": "Cinematic background behind the homepage Start Your Martial Arts Journey CTA card.",
+    "altText": "Cinematic Martial Arts Action",
+    "category": "Hero & Banners",
+    "tags": [
+      "Homepage",
+      "Hero & Banners",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "home_join_cta_banner"
+    ],
+    "visibility": "published",
+    "displayOrder": 12,
+    "url": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=2000",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1920,
+    "height": 1080,
+    "originalFilename": "home_join_cta_banner.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_site_logo",
+    "mediaId": "med_seed_site_logo",
+    "title": "FSKAI Official Shotokan Tiger Emblem",
+    "caption": "Official FSKAI Association Crest",
+    "description": "Official FSKAI logo displayed in the header, hero badge, and footer.",
+    "altText": "FSKAI Official Shotokan Tiger Emblem",
+    "category": "Brand & Logo",
+    "tags": [
+      "Global Header & Footer",
+      "Brand & Logo",
+      "FSKAI"
+    ],
+    "sectionSlots": [
+      "site_logo"
+    ],
+    "visibility": "published",
+    "displayOrder": 13,
+    "url": "/fskai-logo.svg",
+    "optimizedUrl": "/fskai-logo.svg",
+    "thumbnailUrl": "/fskai-logo.svg",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/svg+xml",
+    "format": "svg",
+    "bytes": 0,
+    "width": 512,
+    "height": 512,
+    "originalFilename": "site_logo.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_gallery_1",
+    "mediaId": "med_seed_gallery_1",
+    "title": "International WKF Kata Precision",
+    "caption": "Authentic Shotokan Kata execution during FSKAI international demonstrations.",
+    "description": "Featured training gallery photograph for homepage Media Preview and Training Gallery.",
+    "altText": "FSKAI International WKF Kata Precision",
+    "category": "Training Gallery",
+    "tags": [
+      "Kata",
+      "WKF",
+      "Shotokan"
+    ],
+    "sectionSlots": [
+      "training_gallery",
+      "master_gallery"
+    ],
+    "visibility": "published",
+    "displayOrder": 0,
+    "url": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=600",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1000,
+    "height": 667,
+    "originalFilename": "wkf_kata_precision.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_gallery_2",
+    "mediaId": "med_seed_gallery_2",
+    "title": "Elite Point Kumite Sparring",
+    "caption": "High-speed point Kumite exchanges at the National Championship arena.",
+    "description": "Championship sparring photograph featured across the FSKAI gallery.",
+    "altText": "Elite Point Kumite Sparring",
+    "category": "Championships",
+    "tags": [
+      "Kumite",
+      "Championships",
+      "Sparring"
+    ],
+    "sectionSlots": [
+      "training_gallery",
+      "championships_gallery"
+    ],
+    "visibility": "published",
+    "displayOrder": 1,
+    "url": "https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=600",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1000,
+    "height": 667,
+    "originalFilename": "kumite_sparring.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_gallery_3",
+    "mediaId": "med_seed_gallery_3",
+    "title": "High-Speed Conditioning & Agility",
+    "caption": "Intensive dojo athletic conditioning and black belt exam drills.",
+    "description": "Dojo training and seminar highlight.",
+    "altText": "High-Speed Conditioning & Agility",
+    "category": "Training Programs",
+    "tags": [
+      "Athletics",
+      "Conditioning",
+      "Dojo"
+    ],
+    "sectionSlots": [
+      "training_gallery",
+      "master_gallery",
+      "programs_showcase"
+    ],
+    "visibility": "published",
+    "displayOrder": 2,
+    "url": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=600",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1000,
+    "height": 667,
+    "originalFilename": "conditioning_agility.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  },
+  {
+    "id": "med_seed_gallery_4",
+    "mediaId": "med_seed_gallery_4",
+    "title": "Sensei Sunil Gavaskar Master Clinic",
+    "caption": "Sensei Sunil Gavaskar leading an international Shotokan master seminar.",
+    "description": "Master seminar and black belt grading clinic.",
+    "altText": "Sensei Sunil Gavaskar Master Clinic",
+    "category": "Events & Seminars",
+    "tags": [
+      "Seminar",
+      "Sensei",
+      "Masterclass"
+    ],
+    "sectionSlots": [
+      "training_gallery",
+      "master_gallery",
+      "events_gallery",
+      "student_achievements_gallery"
+    ],
+    "visibility": "published",
+    "displayOrder": 3,
+    "url": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000",
+    "optimizedUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=600",
+    "storageProvider": "external_seed",
+    "storagePublicId": "",
+    "mimeType": "image/jpeg",
+    "format": "jpg",
+    "bytes": 0,
+    "width": 1000,
+    "height": 667,
+    "originalFilename": "sensei_master_clinic.jpg",
+    "version": 1,
+    "uploadedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "updatedBy": {
+      "id": "system",
+      "name": "FSKAI System Seed",
+      "email": ""
+    },
+    "createdAt": "2026-12-11T17:50:15.804Z",
+    "updatedAt": "2026-12-11T17:50:15.804Z"
+  }
+]

@@ -7,9 +7,13 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { ArrowRight, Eye, Camera } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const MasterGalleryPreview: React.FC = () => {
-  const images = [
+  const { getSlotCollection } = useSiteMedia();
+  const managedMasterPhotos = getSlotCollection('master_gallery');
+  const spans = ['md:col-span-8', 'md:col-span-4', 'md:col-span-4', 'md:col-span-8'];
+  const defaultImages = [
     {
       id: 'mg1',
       title: 'Sensei Demonstrating Advanced Shotokan Kata',
@@ -40,6 +44,18 @@ export const MasterGalleryPreview: React.FC = () => {
     },
   ];
 
+  const images =
+    managedMasterPhotos.length > 0
+      ? managedMasterPhotos.slice(0, 6).map((item, idx) => ({
+          id: item.mediaId,
+          title: item.title,
+          category: (item.category || 'MASTER GALLERY').toUpperCase(),
+          url: item.optimizedUrl || item.url,
+          alt: item.altText || item.title,
+          span: spans[idx % spans.length],
+        }))
+      : defaultImages.map((item) => ({ ...item, alt: item.title }));
+
   return (
     <Section variant="primary" id="master-gallery">
       <div className="max-w-7xl mx-auto">
@@ -68,7 +84,8 @@ export const MasterGalleryPreview: React.FC = () => {
               >
                 <img
                   src={item.url}
-                  alt={item.title}
+                  alt={item.alt}
+                  loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover filter contrast-125 brightness-75 group-hover:scale-110 group-hover:brightness-95 transition-all duration-700"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/40 to-transparent" />

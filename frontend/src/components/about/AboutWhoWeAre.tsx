@@ -6,8 +6,15 @@ import { Card } from '../common/Card';
 import { Badge } from '../common/Badge';
 import { ShieldCheck, Target, Eye, Compass, Globe, Award } from 'lucide-react';
 import { ACADEMY_INFO } from '../../constants/academy';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const AboutWhoWeAre: React.FC = () => {
+  const { getSlotImage } = useSiteMedia();
+  const featureMedia = getSlotImage(
+    'about_who_we_are_photo',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000',
+    'FSKAI International Dojo Standards'
+  );
   const [activeTab, setActiveTab] = useState<'mission' | 'vision' | 'purpose' | 'recognition'>('mission');
 
   const tabContents = {
@@ -88,8 +95,9 @@ export const AboutWhoWeAre: React.FC = () => {
           >
             <div className="relative rounded-2xl overflow-hidden border border-[#2A2A2A] shadow-2xl group">
               <img
-                src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000"
-                alt="FSKAI International Dojo Standards"
+                src={featureMedia.url}
+                alt={featureMedia.alt}
+                loading="lazy"
                 className="w-full h-[580px] object-cover filter contrast-125 brightness-90 group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/20 to-transparent" />

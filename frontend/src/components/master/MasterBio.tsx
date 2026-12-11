@@ -6,11 +6,18 @@ import { Card } from '../common/Card';
 import { Badge } from '../common/Badge';
 import { Award, ShieldCheck, Flame, Globe, CheckCircle2 } from 'lucide-react';
 import { ACADEMY_INFO } from '../../constants/academy';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 export const MasterBio: React.FC = () => {
+  const { getSlotImage } = useSiteMedia();
+  const bioMedia = getSlotImage(
+    'sensei_biography_portrait',
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000',
+    'Sensei Sunil Gavaskar Master Portrait'
+  );
   const highlights = [
     { title: 'Founding President', desc: 'Established FSKAI to unite traditional Shotokan discipline with WKF elite sports competition.' },
-    { title: '8th Dan Black Belt', desc: 'Certified master ranking recognized by international martial arts federations.' },
+    { title: '5th Dan Black Belt', desc: 'Certified master ranking recognized by international martial arts federations.' },
     { title: 'WKF Referee Accreditation', desc: 'Licensed international referee overseeing continental championships and grand prix finals.' },
     { title: 'Master Instructor', desc: 'Over 35 years of active coaching experience, producing over 1,000 Dan ranks worldwide.' },
   ];
@@ -35,8 +42,9 @@ export const MasterBio: React.FC = () => {
           >
             <div className="relative rounded-2xl overflow-hidden border border-[#2A2A2A] shadow-2xl group">
               <img
-                src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000"
-                alt="Sensei Sunil Gavaskar Master Portrait"
+                src={bioMedia.url}
+                alt={bioMedia.alt}
+                loading="lazy"
                 className="w-full h-[600px] object-cover filter contrast-125 brightness-90 group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/20 to-transparent" />

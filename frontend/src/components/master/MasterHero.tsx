@@ -3,9 +3,24 @@ import { motion } from 'framer-motion';
 import { ChevronDown, Award, Flame } from 'lucide-react';
 import { Button } from '../common/Button';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
-export const MasterHero: React.FC = () => {
+interface MasterHeroProps {
+  scrollTargetId?: string;
+  scrollLabel?: string;
+}
+
+export const MasterHero: React.FC<MasterHeroProps> = ({
+  scrollTargetId = 'master-bio',
+  scrollLabel = 'Explore Life',
+}) => {
   const { openTrialModal } = useNavigation();
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'home_sensei_hero',
+    'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000',
+    'Sensei Sunil Gavaskar Master Portrait'
+  );
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -16,7 +31,7 @@ export const MasterHero: React.FC = () => {
   };
 
   const scrollToContent = () => {
-    const el = document.getElementById('master-bio');
+    const el = document.getElementById(scrollTargetId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -31,8 +46,10 @@ export const MasterHero: React.FC = () => {
       {/* Background Image Placeholder with Dark Vignette & Red Ambient Gradient */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=2000"
-          alt="Sensei Sunil Gavaskar Master Portrait"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
+          fetchPriority="high"
           className="w-full h-full object-cover filter contrast-125 brightness-35 saturate-75 scale-105 transform transition-transform duration-1000"
         />
         {/* Dark Overlays */}
@@ -62,7 +79,7 @@ export const MasterHero: React.FC = () => {
           className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-[#111111]/90 border border-[#2A2A2A] text-white text-xs font-sans font-extrabold tracking-[0.25em] uppercase mb-8 shadow-2xl backdrop-blur-md"
         >
           <Award className="w-4 h-4 text-[#E50914]" />
-          <span>8TH DAN BLACK BELT • FSKAI INTERNATIONAL PRESIDENT</span>
+          <span>5TH DAN BLACK BELT • FSKAI INTERNATIONAL PRESIDENT</span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#E50914] animate-ping" />
         </motion.div>
 
@@ -120,9 +137,9 @@ export const MasterHero: React.FC = () => {
           y: { repeat: Infinity, duration: 2, ease: 'easeInOut' },
         }}
         className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 text-[#B3B3B3] hover:text-[#E50914] transition-colors cursor-pointer group"
-        aria-label="Scroll to biography"
+        aria-label={`Scroll to ${scrollTargetId === 'master-bio' ? 'biography' : 'next section'}`}
       >
-        <span className="text-[10px] font-sans font-extrabold uppercase tracking-[0.25em]">Explore Life</span>
+        <span className="text-[10px] font-sans font-extrabold uppercase tracking-[0.25em]">{scrollLabel}</span>
         <div className="w-8 h-8 rounded-full bg-[#111111] border border-[#2A2A2A] group-hover:border-[#E50914] flex items-center justify-center transition-colors">
           <ChevronDown className="w-4 h-4 text-[#E50914]" />
         </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown, Calendar, Trophy, Sparkles, Send, MapPin } from 'lucide-react';
 import { Button } from '../common/Button';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 interface EventsHeroProps {
   onViewEventsClick?: () => void;
@@ -12,6 +13,12 @@ export const EventsHero: React.FC<EventsHeroProps> = ({
   onViewEventsClick,
   onRegisterInterestClick,
 }) => {
+  const { getSlotImage } = useSiteMedia();
+  const heroMedia = getSlotImage(
+    'events_hero_banner',
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000',
+    'FSKAI International Tournaments & Seminars Arena'
+  );
   const scrollToFilter = () => {
     if (onViewEventsClick) {
       onViewEventsClick();
@@ -39,8 +46,9 @@ export const EventsHero: React.FC<EventsHeroProps> = ({
       {/* Background Cinematic Image with Overlays */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
-          alt="FSKAI International Tournaments & Seminars Arena"
+          src={heroMedia.url}
+          alt={heroMedia.alt}
+          loading="eager"
           className="w-full h-full object-cover filter contrast-125 brightness-35 scale-105 transform hover:scale-110 transition-transform duration-1000"
         />
         {/* Layered Gradient Grids & Overlays */}

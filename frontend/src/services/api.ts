@@ -1,6 +1,26 @@
 // API Client Service for FSKAI Admin Dashboard & Public API
 
-const API_BASE_URL = '/api';
+const rawConfiguredApiBase = (import.meta.env?.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+export const API_BASE_URL = rawConfiguredApiBase
+  ? rawConfiguredApiBase.endsWith('/api')
+    ? rawConfiguredApiBase
+    : `${rawConfiguredApiBase}/api`
+  : '/api';
+
+const API_ORIGIN = rawConfiguredApiBase
+  ? rawConfiguredApiBase.replace(/\/api$/, '')
+  : '';
+
+export function resolveApiAssetUrl(url: string): string {
+  if (!url) return url;
+  if (API_ORIGIN && (url.startsWith('/api/') || url.startsWith('/uploads/'))) {
+    return `${API_ORIGIN}${url}`;
+  }
+  return url;
+}
 
 export interface ApiQueryOptions {
   search?: string;
@@ -784,4 +804,407 @@ export async function deleteAdmissionApi(id: string) {
     method: 'DELETE',
   });
 }
+
+// ==========================================
+// REAL-TIME MEDIA MANAGEMENT SYSTEM API
+// ==========================================
+export type ManagedMediaStorageProvider =
+  | 'cloudinary'
+  | 'mongodb_gridfs'
+  | 'local_preview'
+  | 'external_seed';
+
+export type ManagedMediaVisibility = 'published' | 'hidden' | 'draft';
+
+export interface MediaSlotUsageRef {
+  key: string;
+  label: string;
+  page: string;
+  mode: 'single' | 'multiple';
+}
+
+export interface ManagedMediaAsset {
+  id: string;
+  mediaId: string;
+  title: string;
+  caption: string;
+  description: string;
+  altText: string;
+  category: string;
+  tags: string[];
+  sectionSlots: string[];
+  visibility: ManagedMediaVisibility;
+  displayOrder: number;
+  url: string;
+  optimizedUrl: string;
+  thumbnailUrl: string;
+  storageProvider: ManagedMediaStorageProvider;
+  storagePublicId?: string;
+  mimeType: string;
+  format: string;
+  bytes: number;
+  width: number;
+  height: number;
+  originalFilename: string;
+  version: number;
+  inUse?: boolean;
+  usedInSlots?: MediaSlotUsageRef[];
+  uploadedBy?: { id?: string; name?: string; email?: string };
+  updatedBy?: { id?: string; name?: string; email?: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaStorageStatusInfo {
+  provider: ManagedMediaStorageProvider;
+  label: string;
+  isCloudPermanent: boolean;
+  cloudinaryConfigured: boolean;
+  mongoGridFsAvailable: boolean;
+  missingRecommendedSecrets: string[];
+}
+
+export interface WebsiteMediaSlotItem {
+  key: string;
+  label: string;
+  page: string;
+  mode: 'single' | 'multiple';
+  category: string;
+  recommendedSize: string;
+  description: string;
+  defaultUrl: string;
+  defaultTitle: string;
+  defaultAlt: string;
+  defaultCaption: string;
+  assignedCount: number;
+  assignedMedia: ManagedMediaAsset[];
+}
+
+export interface AdminMediaStatsResponse {
+  success: boolean;
+  stats: {
+    totalImages: number;
+    uploadedCount: number;
+    inUseCount: number;
+    unusedCount: number;
+    totalBytes: number;
+    categoryCounts: Record<string, number>;
+    totalWebsiteSlots: number;
+    recentlyUploaded: ManagedMediaAsset[];
+    recentlyModified: ManagedMediaAsset[];
+  };
+  storage: MediaStorageStatusInfo;
+  revision: number;
+}
+
+export interface PublicMediaResponse {
+  success: boolean;
+  revision: number;
+  data: ManagedMediaAsset[];
+  slots: Record<string, ManagedMediaAsset>;
+  collections: Record<string, ManagedMediaAsset[]>;
+}
+
+export async function getPublicMediaApi(): Promise<PublicMediaResponse> {
+  const res = await fetch(`${API_BASE_URL}/public/media?t=${Date.now()}`, {
+    cache: 'no-store',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.error || 'Failed to load website media');
+  }
+  return json as PublicMediaResponse;
+}
+
+export interface AdminMediaQueryOptions {
+  search?: string;
+  category?: string;
+  slot?: string;
+  visibility?: string;
+  usage?: 'all' | 'in_use' | 'unused';
+  sortBy?: 'createdAt' | 'updatedAt' | 'title' | 'bytes' | 'displayOrder';
+  sortOrder?: 'asc' | 'desc';
+  page?: number;
+  limit?: number;
+}
+
+export async function getAdminMediaListApi(params: AdminMediaQueryOptions = {}) {
+  const query = new URLSearchParams();
+  if (params.search) query.append('search', params.search);
+  if (params.category) query.append('category', params.category);
+  if (params.slot) query.append('slot', params.slot);
+  if (params.visibility) query.append('visibility', params.visibility);
+  if (params.usage) query.append('usage', params.usage);
+  if (params.sortBy) query.append('sortBy', params.sortBy);
+  if (params.sortOrder) query.append('sortOrder', params.sortOrder);
+  if (params.page) query.append('page', String(params.page));
+  if (params.limit) query.append('limit', String(params.limit));
+
+  return fetchWithAuth<
+    PaginatedResponse<ManagedMediaAsset> & {
+      storage: MediaStorageStatusInfo;
+      categories: string[];
+    }
+  >(`/admin/media?${query.toString()}`);
+}
+
+export async function getAdminMediaStatsApi() {
+  return fetchWithAuth<AdminMediaStatsResponse>('/admin/media/stats');
+}
+
+export async function getAdminMediaSlotsApi() {
+  return fetchWithAuth<{
+    success: boolean;
+    data: WebsiteMediaSlotItem[];
+    categories: string[];
+    storage: MediaStorageStatusInfo;
+  }>('/admin/media/slots');
+}
+
+export async function uploadAdminMediaFilesApi(
+  files: File[],
+  metadata: {
+    title?: string;
+    category?: string;
+    caption?: string;
+    description?: string;
+    altText?: string;
+    tags?: string;
+    visibility?: ManagedMediaVisibility;
+    sectionSlots?: string[];
+  },
+  onProgress?: (percent: number) => void
+): Promise<{
+  success: boolean;
+  message: string;
+  data: ManagedMediaAsset[];
+  failedFiles?: { filename: string; error: string }[];
+  revision: number;
+  storage: MediaStorageStatusInfo;
+}> {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    if (metadata.title) formData.append('title', metadata.title);
+    if (metadata.category) formData.append('category', metadata.category);
+    if (metadata.caption) formData.append('caption', metadata.caption);
+    if (metadata.description) formData.append('description', metadata.description);
+    if (metadata.altText) formData.append('altText', metadata.altText);
+    if (metadata.tags) formData.append('tags', metadata.tags);
+    if (metadata.visibility) formData.append('visibility', metadata.visibility);
+    if (metadata.sectionSlots && metadata.sectionSlots.length > 0) {
+      formData.append('sectionSlots', metadata.sectionSlots.join(','));
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}/admin/media/upload`);
+    const token = getAuthToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      let json: any = {};
+      try {
+        json = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        json = {};
+      }
+      if (xhr.status === 401) {
+        removeAuthToken();
+        if (onUnauthorizedCallback) onUnauthorizedCallback();
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && json.success) {
+        if (onProgress) onProgress(100);
+        resolve(json);
+      } else {
+        reject(new Error(json.error || `Upload failed (HTTP ${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading image files.'));
+    xhr.send(formData);
+  });
+}
+
+export async function replaceAdminMediaFileApi(
+  mediaId: string,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{
+  success: boolean;
+  message: string;
+  data: ManagedMediaAsset;
+  revision: number;
+}> {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}/admin/media/${encodeURIComponent(mediaId)}/replace`);
+    const token = getAuthToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      let json: any = {};
+      try {
+        json = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        json = {};
+      }
+      if (xhr.status === 401) {
+        removeAuthToken();
+        if (onUnauthorizedCallback) onUnauthorizedCallback();
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && json.success) {
+        if (onProgress) onProgress(100);
+        resolve(json);
+      } else {
+        reject(new Error(json.error || `Image replacement failed (HTTP ${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while replacing image.'));
+    xhr.send(formData);
+  });
+}
+
+export async function updateAdminMediaDetailsApi(
+  mediaId: string,
+  payload: {
+    title?: string;
+    caption?: string;
+    description?: string;
+    altText?: string;
+    category?: string;
+    tags?: string[] | string;
+    visibility?: ManagedMediaVisibility;
+    displayOrder?: number;
+    sectionSlots?: string[];
+  }
+) {
+  return fetchWithAuth<{
+    success: boolean;
+    message: string;
+    data: ManagedMediaAsset;
+    revision: number;
+  }>(`/admin/media/${encodeURIComponent(mediaId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function assignAdminMediaToSlotApi(slotKey: string, mediaIds: string[]) {
+  return fetchWithAuth<{
+    success: boolean;
+    message: string;
+    data: ManagedMediaAsset[];
+    revision: number;
+  }>('/admin/media/assign', {
+    method: 'POST',
+    body: JSON.stringify({ slotKey, mediaIds }),
+  });
+}
+
+export async function unassignAdminMediaFromSlotApi(slotKey: string, mediaId: string) {
+  return fetchWithAuth<{
+    success: boolean;
+    message: string;
+    data: ManagedMediaAsset;
+    revision: number;
+  }>('/admin/media/assign', {
+    method: 'DELETE',
+    body: JSON.stringify({ slotKey, mediaId }),
+  });
+}
+
+export async function reorderAdminMediaApi(orderedMediaIds: string[], slotKey?: string) {
+  return fetchWithAuth<{
+    success: boolean;
+    message: string;
+    revision: number;
+  }>('/admin/media/reorder', {
+    method: 'PUT',
+    body: JSON.stringify({ orderedMediaIds, slotKey }),
+  });
+}
+
+export async function deleteAdminMediaApi(mediaId: string, force = false) {
+  const token = getAuthToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(
+    `${API_BASE_URL}/admin/media/${encodeURIComponent(mediaId)}?force=${force ? 'true' : 'false'}`,
+    { method: 'DELETE', headers }
+  );
+
+  if (res.status === 401) {
+    removeAuthToken();
+    if (onUnauthorizedCallback) onUnauthorizedCallback();
+  }
+
+  const json = await res.json().catch(() => ({}));
+  if (res.status === 409 && json.requiresConfirmation) {
+    return json as {
+      success: false;
+      requiresConfirmation: true;
+      inUse: true;
+      usedInSlots: MediaSlotUsageRef[];
+      error: string;
+    };
+  }
+  if (!res.ok) {
+    throw new Error(json.error || `Delete failed (HTTP ${res.status})`);
+  }
+  return json as { success: true; message: string; revision: number };
+}
+
+export async function bulkDeleteAdminMediaApi(mediaIds: string[], force = false) {
+  const token = getAuthToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE_URL}/admin/media/bulk-delete`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ mediaIds, force }),
+  });
+
+  if (res.status === 401) {
+    removeAuthToken();
+    if (onUnauthorizedCallback) onUnauthorizedCallback();
+  }
+
+  const json = await res.json().catch(() => ({}));
+  if (res.status === 409 && json.requiresConfirmation) {
+    return json as {
+      success: false;
+      requiresConfirmation: true;
+      inUseCount: number;
+      inUseItems: { mediaId: string; title: string; usedInSlots: MediaSlotUsageRef[] }[];
+      error: string;
+    };
+  }
+  if (!res.ok) {
+    throw new Error(json.error || `Bulk delete failed (HTTP ${res.status})`);
+  }
+  return json as { success: true; deletedCount: number; message: string; revision: number };
+}
+
 

@@ -99,7 +99,7 @@ export const EventsPage: React.FC = () => {
             'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000',
           description: e.description || '',
           isFeatured: Boolean(e.featured),
-          chiefInstructor: 'Sensei Sunil Gavaskar (8th Dan)',
+          chiefInstructor: 'Sensei Sunil Gavaskar – 5th Dan Black Belt',
           fee: e.fee || 'Standard Entry Fee',
         };
       });

@@ -62,7 +62,7 @@ export const MasterHero: React.FC = () => {
           className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-[#111111]/90 border border-[#2A2A2A] text-white text-xs font-sans font-extrabold tracking-[0.25em] uppercase mb-8 shadow-2xl backdrop-blur-md"
         >
           <Award className="w-4 h-4 text-[#E50914]" />
-          <span>8TH DAN BLACK BELT • FSKAI INTERNATIONAL PRESIDENT</span>
+          <span>5TH DAN BLACK BELT • FSKAI INTERNATIONAL PRESIDENT</span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#E50914] animate-ping" />
         </motion.div>
 

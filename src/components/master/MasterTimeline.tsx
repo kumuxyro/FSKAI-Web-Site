@@ -38,9 +38,9 @@ export const MasterTimeline: React.FC = () => {
     },
     {
       year: '2018',
-      title: '8th Dan Master Elevation',
+      title: '5th Dan Black Belt Elevation',
       category: 'DAN RANK',
-      description: 'Conferred 8th Dan Black Belt rank by international master boards in recognition of 30+ years of technical research, kata bunkai, and association leadership.',
+      description: 'Conferred 5th Dan Black Belt rank by international master boards in recognition of 30+ years of technical research, kata bunkai, and association leadership.',
       image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
     },
     {

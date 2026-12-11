@@ -74,7 +74,7 @@ export const AdminLayout: React.FC = () => {
   }, []);
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/admin/login" replace />;
+    return <Navigate to="/admin/login" state={{ from: location.pathname }} replace />;
   }
 
   const isSuperAdmin = user.role === 'Super Admin';

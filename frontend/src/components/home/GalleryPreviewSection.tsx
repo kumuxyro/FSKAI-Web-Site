@@ -8,6 +8,7 @@ import { Button } from '../common/Button';
 import { ArrowRight, Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAdminCMS } from '../../contexts/AdminCMSContext';
+import { useSiteMedia } from '../../contexts/SiteMediaContext';
 
 const DEFAULT_GALLERY_PREVIEW = [
   {
@@ -38,17 +39,31 @@ const DEFAULT_GALLERY_PREVIEW = [
 
 export const GalleryPreviewSection: React.FC = () => {
   const { media } = useAdminCMS();
+  const { getSlotCollection } = useSiteMedia();
+  const managedGallery = getSlotCollection('training_gallery');
+
+  const managedItems = managedGallery.map((m) => ({
+    id: m.mediaId,
+    title: m.title,
+    alt: m.altText || m.title,
+    category: (m.category || 'GALLERY').toUpperCase(),
+    url: m.optimizedUrl || m.url,
+  }));
 
   const cmsPhotos = media
     .filter((m) => m.status !== 'draft' && m.status !== 'archived' && m.type !== 'video' && m.url)
     .map((m) => ({
       id: m.id,
       title: m.title,
+      alt: m.title,
       category: (m.category || 'GALLERY').toUpperCase(),
       url: m.url,
     }));
 
-  const galleryItems = [...cmsPhotos, ...DEFAULT_GALLERY_PREVIEW].slice(0, 4);
+  const galleryItems =
+    managedItems.length > 0
+      ? managedItems.slice(0, 4)
+      : [...cmsPhotos, ...DEFAULT_GALLERY_PREVIEW.map((d) => ({ ...d, alt: d.title }))].slice(0, 4);
 
   return (
     <Section variant="secondary" id="gallery-preview" hasGrid>
@@ -78,7 +93,8 @@ export const GalleryPreviewSection: React.FC = () => {
                 {/* Image Background with Hover Zoom */}
                 <img
                   src={item.url}
-                  alt={item.title}
+                  alt={item.alt}
+                  loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover filter contrast-125 brightness-75 group-hover:scale-110 group-hover:brightness-90 transition-all duration-700"
                 />
 

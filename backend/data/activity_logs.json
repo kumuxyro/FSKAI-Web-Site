@@ -1,5 +1,242 @@
 [
   {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Delete Gallery Image",
+    "module": "Media Library",
+    "description": "Deleted image \"Gallery a\" (med_b517b454582049d4) (detached from training_gallery)",
+    "affectedRecordId": "med_b517b454582049d4",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": {
+      "title": "Gallery a",
+      "url": "/api/media/file/med_b517b454582049d4?v=1",
+      "sectionSlots": [
+        "training_gallery"
+      ]
+    },
+    "newValue": null,
+    "createdAt": "2026-12-11T17:51:48.124Z",
+    "id": "act-1797011508127"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Delete Gallery Image",
+    "module": "Media Library",
+    "description": "Deleted image \"Sensei E2E Test Photo\" (med_e40dd9e87c6242a3)",
+    "affectedRecordId": "med_e40dd9e87c6242a3",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": {
+      "title": "Sensei E2E Test Photo",
+      "url": "/api/media/file/med_e40dd9e87c6242a3?v=2",
+      "sectionSlots": []
+    },
+    "newValue": null,
+    "createdAt": "2026-12-11T17:51:48.095Z",
+    "id": "act-1797011508096"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Assign Section Media",
+    "module": "Media Library",
+    "description": "Assigned 1 image(s) to \"Sensei Profile Portrait (Homepage Meet Our Master)\"",
+    "affectedRecordId": "med_seed_sensei_profile_portrait",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": {
+      "slotKey": "sensei_profile_portrait",
+      "mediaIds": [
+        "med_seed_sensei_profile_portrait"
+      ]
+    },
+    "createdAt": "2026-12-11T17:51:48.082Z",
+    "id": "act-1797011508083"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Reorder Gallery Media",
+    "module": "Media Library",
+    "description": "Reordered 2 images in section \"training_gallery\"",
+    "affectedRecordId": "",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": null,
+    "createdAt": "2026-12-11T17:51:48.054Z",
+    "id": "act-1797011508055"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Upload Gallery Image",
+    "module": "Media Library",
+    "description": "Uploaded image \"Gallery b\" (PNG, 1 KB) to local_preview",
+    "affectedRecordId": "med_a4f930f1f30c41fc",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": {
+      "mediaId": "med_a4f930f1f30c41fc",
+      "title": "Gallery b",
+      "category": "Training Gallery",
+      "sectionSlots": [
+        "training_gallery"
+      ],
+      "storageProvider": "local_preview"
+    },
+    "createdAt": "2026-12-11T17:51:48.040Z",
+    "id": "act-1797011508043"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Upload Gallery Image",
+    "module": "Media Library",
+    "description": "Uploaded image \"Gallery a\" (PNG, 1 KB) to local_preview",
+    "affectedRecordId": "med_b517b454582049d4",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": {
+      "mediaId": "med_b517b454582049d4",
+      "title": "Gallery a",
+      "category": "Training Gallery",
+      "sectionSlots": [
+        "training_gallery"
+      ],
+      "storageProvider": "local_preview"
+    },
+    "createdAt": "2026-12-11T17:51:48.034Z",
+    "id": "act-1797011508035"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Edit Media Details",
+    "module": "Media Library",
+    "description": "Updated details for \"Sensei E2E Test Photo\" (visibility: published)",
+    "affectedRecordId": "med_e40dd9e87c6242a3",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": {
+      "title": "Sensei E2E Test Photo",
+      "caption": "Initial caption",
+      "altText": "Initial alt text",
+      "visibility": "published",
+      "sectionSlots": [
+        "sensei_profile_portrait"
+      ]
+    },
+    "newValue": {
+      "title": "Sensei E2E Test Photo",
+      "caption": "Sensei 5th Dan Updated Caption",
+      "altText": "Sensei Sunil Gavaskar 5th Dan Portrait",
+      "visibility": "published",
+      "sectionSlots": [
+        "sensei_profile_portrait"
+      ]
+    },
+    "createdAt": "2026-12-11T17:51:48.007Z",
+    "id": "act-1797011508008"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Replace Website Image",
+    "module": "Media Library",
+    "description": "Replaced image \"Sensei E2E Test Photo\" (v2) across sensei_profile_portrait",
+    "affectedRecordId": "med_e40dd9e87c6242a3",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": {
+      "url": "/api/media/file/med_e40dd9e87c6242a3?v=1",
+      "version": 1
+    },
+    "newValue": {
+      "url": "/api/media/file/med_e40dd9e87c6242a3?v=2",
+      "version": 2,
+      "sectionSlots": [
+        "sensei_profile_portrait"
+      ]
+    },
+    "createdAt": "2026-12-11T17:51:47.987Z",
+    "id": "act-1797011507987"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Assign Section Media",
+    "module": "Media Library",
+    "description": "Assigned 1 image(s) to \"Sensei Profile Portrait (Homepage Meet Our Master)\"",
+    "affectedRecordId": "med_e40dd9e87c6242a3",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": {
+      "slotKey": "sensei_profile_portrait",
+      "mediaIds": [
+        "med_e40dd9e87c6242a3"
+      ]
+    },
+    "createdAt": "2026-12-11T17:51:47.948Z",
+    "id": "act-1797011507948"
+  },
+  {
+    "adminName": "Test Super Admin",
+    "adminEmail": "test@fskai.org",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Upload Gallery Image",
+    "module": "Media Library",
+    "description": "Uploaded image \"Sensei E2E Test Photo\" (PNG, 1 KB) to local_preview",
+    "affectedRecordId": "med_e40dd9e87c6242a3",
+    "ipAddress": "::ffff:127.0.0.1",
+    "browser": "Unknown Browser",
+    "os": "Unknown OS",
+    "oldValue": null,
+    "newValue": {
+      "mediaId": "med_e40dd9e87c6242a3",
+      "title": "Sensei E2E Test Photo",
+      "category": "Sensei & Leadership",
+      "sectionSlots": [],
+      "storageProvider": "local_preview"
+    },
+    "createdAt": "2026-12-11T17:51:47.903Z",
+    "id": "act-1797011507904"
+  },
+  {
     "adminName": "System Administrator",
     "adminEmail": "system@fskai.local",
     "adminRole": "Super Admin",

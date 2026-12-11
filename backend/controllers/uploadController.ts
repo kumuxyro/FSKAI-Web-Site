@@ -1,30 +1,24 @@
-import { Request, Response } from 'express';
-import fs from 'fs/promises';
-import existsSync from 'fs';
+import crypto from 'crypto';
 import path from 'path';
+import { Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/auth.js';
+import {
+  validateAndInspectImageBuffer,
+  storeMediaBinary,
+  getActiveStorageInfo,
+} from '../services/mediaStorageService.js';
+import { createMediaAssetRecord } from '../services/mediaRepository.js';
+import { mediaRealtimeBus } from '../services/mediaRealtimeBus.js';
+import { recordActivityLog } from '../utils/activityLogger.js';
 
-const UPLOADS_DIR = path.resolve(process.cwd(), 'public', 'uploads');
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
-
-const ALLOWED_IMAGE_MIMES: Record<string, string> = {
-  'image/png': '.png',
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/webp': '.webp',
-  'image/gif': '.gif',
-};
-
-async function ensureUploadsDir() {
-  if (!existsSync.existsSync(UPLOADS_DIR)) {
-    await fs.mkdir(UPLOADS_DIR, { recursive: true });
-  }
-}
-
-export const uploadImage = async (req: Request, res: Response) => {
+/**
+ * Legacy base64 image upload endpoint upgraded to use the same magic-byte validation,
+ * permanent cloud storage pipeline (Cloudinary / MongoDB GridFS / safe fallback),
+ * and centralized MediaAsset registry.
+ */
+export const uploadImage = async (req: AuthenticatedRequest, res: Response) => {
   try {
-    await ensureUploadsDir();
-
-    const { filename, fileData } = req.body;
+    const { filename, fileData, category, title } = req.body || {};
 
     if (typeof fileData !== 'string' || !fileData) {
       return res.status(400).json({
@@ -37,57 +31,83 @@ export const uploadImage = async (req: Request, res: Response) => {
     if (!matches || matches.length !== 3) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid image format. Only PNG, JPEG, WebP, and GIF images are allowed.',
+        error: 'Invalid image format. Only JPG, PNG, WebP, and GIF images are allowed.',
       });
     }
 
-    const mime = matches[1].toLowerCase();
-    const ext = ALLOWED_IMAGE_MIMES[mime];
-    if (!ext) {
-      return res.status(400).json({
-        success: false,
-        error: 'Unsupported image type. Allowed formats: PNG, JPEG, WebP, GIF.',
-      });
-    }
-
+    const declaredMime = matches[1].toLowerCase();
     const buffer = Buffer.from(matches[2], 'base64');
-    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
-      return res.status(400).json({
-        success: false,
-        error: 'Image file size must be between 1 byte and 10 MB.',
-      });
-    }
+    const info = validateAndInspectImageBuffer(buffer, declaredMime);
 
-    const baseName =
+    const mediaId = `med_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const stored = await storeMediaBinary(buffer, info, mediaId, 1);
+
+    const cleanOriginal =
       typeof filename === 'string' && filename.trim()
-        ? path.basename(filename).replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)
-        : 'img';
+        ? path.basename(filename).slice(0, 160)
+        : `${mediaId}.${stored.format}`;
+    const derivedTitle =
+      typeof title === 'string' && title.trim()
+        ? title.trim().slice(0, 200)
+        : cleanOriginal.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'FSKAI Image';
 
-    const uniqueFilename = `${baseName || 'img'}_${Date.now()}${ext}`;
-    const resolvedTarget = path.resolve(UPLOADS_DIR, uniqueFilename);
+    const asset = await createMediaAssetRecord({
+      mediaId,
+      title: derivedTitle,
+      caption: '',
+      description: '',
+      altText: derivedTitle,
+      category: typeof category === 'string' && category.trim() ? category.trim() : 'Other',
+      tags: [],
+      sectionSlots: [],
+      visibility: 'published',
+      displayOrder: 0,
+      url: stored.url,
+      optimizedUrl: stored.optimizedUrl,
+      thumbnailUrl: stored.thumbnailUrl,
+      storageProvider: stored.storageProvider,
+      storagePublicId: stored.storagePublicId,
+      mimeType: stored.mimeType,
+      format: stored.format,
+      bytes: stored.bytes,
+      width: stored.width,
+      height: stored.height,
+      originalFilename: cleanOriginal,
+      version: 1,
+      uploadedBy: {
+        id: req.user?.id || '',
+        name: req.user?.name || 'Administrator',
+        email: req.user?.email || '',
+      },
+      updatedBy: {
+        id: req.user?.id || '',
+        name: req.user?.name || 'Administrator',
+        email: req.user?.email || '',
+      },
+    });
 
-    // Strict directory boundary verification
-    if (!resolvedTarget.startsWith(UPLOADS_DIR + path.sep)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid upload path.',
-      });
-    }
+    await recordActivityLog({
+      actionType: 'Upload Gallery Image',
+      module: 'Media Library',
+      description: `Uploaded image "${asset.title}" via CMS uploader (${stored.storageProvider})`,
+      affectedRecordId: asset.mediaId,
+      req,
+    });
 
-    await fs.writeFile(resolvedTarget, buffer);
-
-    const publicUrl = `/uploads/${uniqueFilename}`;
+    mediaRealtimeBus.broadcast('media:uploaded', { mediaId: asset.mediaId });
 
     return res.status(200).json({
       success: true,
       message: 'Image uploaded successfully.',
-      url: publicUrl,
-      filename: uniqueFilename,
+      url: asset.optimizedUrl || asset.url,
+      mediaId: asset.mediaId,
+      filename: cleanOriginal,
+      storage: getActiveStorageInfo(),
     });
   } catch (error: any) {
-    return res.status(500).json({
+    return res.status(400).json({
       success: false,
-      error: error.message || 'Failed to process image upload.',
+      error: error?.message || 'Failed to process image upload.',
     });
   }
 };

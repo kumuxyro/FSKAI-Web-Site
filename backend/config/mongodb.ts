@@ -125,7 +125,17 @@ export const sanitizeMongoUri = (rawUri: string): string => {
   return `${scheme}://${encodedUserInfo}${hostsPart}${pathPart}${queryPart}`;
 };
 
+let connectInFlight: Promise<boolean> | null = null;
+
 export const connectMongoDB = async (): Promise<boolean> => {
+  if (mongoose.connection.readyState === 1) {
+    mongoConnected = true;
+    return true;
+  }
+  if (connectInFlight) {
+    return connectInFlight;
+  }
+
   const rawMongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
   if (!rawMongoUri || isPlaceholderUri(rawMongoUri.trim())) {
@@ -140,20 +150,26 @@ export const connectMongoDB = async (): Promise<boolean> => {
     return false;
   }
 
-  try {
-    mongoose.set('strictQuery', false);
-    await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000,
-    });
+  connectInFlight = (async () => {
+    try {
+      mongoose.set('strictQuery', false);
+      await mongoose.connect(mongoUri, {
+        serverSelectionTimeoutMS: 5000,
+      });
 
-    mongoConnected = true;
-    console.log('✅ MongoDB Connected Successfully');
-    return true;
-  } catch (error: any) {
-    console.warn('⚠️ MongoDB connection unavailable, continuing in local fallback mode:', error?.message || error);
-    mongoConnected = false;
-    return false;
-  }
+      mongoConnected = true;
+      console.log('✅ MongoDB Connected Successfully');
+      return true;
+    } catch (error: any) {
+      console.warn('⚠️ MongoDB connection unavailable, continuing in local fallback mode:', error?.message || error);
+      mongoConnected = false;
+      return false;
+    } finally {
+      connectInFlight = null;
+    }
+  })();
+
+  return connectInFlight;
 };
 
 export const isMongoConnected = (): boolean => {

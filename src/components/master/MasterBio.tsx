@@ -10,7 +10,7 @@ import { ACADEMY_INFO } from '../../constants/academy';
 export const MasterBio: React.FC = () => {
   const highlights = [
     { title: 'Founding President', desc: 'Established FSKAI to unite traditional Shotokan discipline with WKF elite sports competition.' },
-    { title: '8th Dan Black Belt', desc: 'Certified master ranking recognized by international martial arts federations.' },
+    { title: '5th Dan Black Belt', desc: 'Certified master ranking recognized by international martial arts federations.' },
     { title: 'WKF Referee Accreditation', desc: 'Licensed international referee overseeing continental championships and grand prix finals.' },
     { title: 'Master Instructor', desc: 'Over 35 years of active coaching experience, producing over 1,000 Dan ranks worldwide.' },
   ];
