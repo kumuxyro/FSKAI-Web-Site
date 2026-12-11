@@ -1,17 +1,29 @@
+import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+
+export type AdminRoleType = 'Super Admin' | 'Content Editor' | 'Event Manager';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
     name: string;
     email: string;
-    role: string;
+    role: AdminRoleType;
+    avatar?: string;
   };
 }
 
-export const ADMIN_SECRET_TOKEN = 'fskai_admin_jwt_secret_token_2026';
-export const JWT_SECRET = process.env.JWT_SECRET || 'fskai_jwt_secret_key_2026_super_secure';
+// Use configured JWT_SECRET from environment, or generate a cryptographically secure per-process fallback
+const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+
+export function getJwtSecret(): string {
+  const envSecret = process.env.JWT_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+  return EPHEMERAL_FALLBACK_SECRET;
+}
 
 export const requireAdminAuth = (
   req: AuthenticatedRequest,
@@ -20,39 +32,63 @@ export const requireAdminAuth = (
 ) => {
   const authHeader = req.headers.authorization;
 
-  if (!authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({
       success: false,
-      error: 'Authentication required. Missing Authorization header.',
+      error: 'Authentication required. Please sign in as an authorized administrator.',
     });
   }
 
-  const token = authHeader.replace('Bearer ', '').trim();
-
-  // Allow legacy token or verify JWT
-  if (token === ADMIN_SECRET_TOKEN) {
-    req.user = {
-      id: 'usr-1',
-      name: 'Hanshi Sunil Gavaskar',
-      email: 'admin@fskai.org',
-      role: 'Super Admin',
-    };
-    return next();
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication token is missing.',
+    });
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as Record<string, any>;
+    if (!decoded || typeof decoded.email !== 'string' || typeof decoded.role !== 'string') {
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid authentication token payload.',
+      });
+    }
+
     req.user = {
-      id: decoded.id || 'usr-1',
-      name: decoded.name || 'Hanshi Sunil Gavaskar',
-      email: decoded.email || 'admin@fskai.org',
-      role: decoded.role || 'Super Admin',
+      id: String(decoded.id || ''),
+      name: String(decoded.name || 'Administrator'),
+      email: decoded.email,
+      role: decoded.role as AdminRoleType,
+      avatar: typeof decoded.avatar === 'string' ? decoded.avatar : undefined,
     };
+
     return next();
-  } catch (error: any) {
+  } catch {
     return res.status(401).json({
       success: false,
-      error: 'Invalid or expired authentication token.',
+      error: 'Invalid or expired authentication token. Please sign in again.',
     });
   }
+};
+
+export const requireRole = (...allowedRoles: AdminRoleType[]) => {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required.',
+      });
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied. You do not have permission to perform this action.',
+      });
+    }
+
+    return next();
+  };
 };

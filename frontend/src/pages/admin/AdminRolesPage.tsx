@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, UserCheck, Clock, CheckCircle2, XCircle, User, Mail, Lock, Phone, Save, Plus, Trash2, Edit3, Check, RefreshCw } from 'lucide-react';
+import { ShieldCheck, UserCheck, Clock, CheckCircle2, XCircle, User, Save, Plus, Trash2, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { useAdminCMS } from '../../contexts/AdminCMSContext';
 import { useAdminAuth } from '../../contexts/AdminAuthContext';
 import { AdminRole, AdminUser } from '../../types/admin';
-import { getAllAdminsApi, createAdminUserApi, updateAdminUserApi, deleteAdminUserApi } from '../../services/api';
+import { getAllAdminsApi, createAdminUserApi, deleteAdminUserApi } from '../../services/api';
 
 export const AdminRolesPage: React.FC = () => {
   const { auditLogs } = useAdminCMS();
-  const { user, switchRole, updateProfile } = useAdminAuth();
+  const { user, updateProfile } = useAdminAuth();
+  const isSuperAdmin = user?.role === 'Super Admin';
 
   // Profile Form State
   const [name, setName] = useState(user?.name || '');
@@ -20,11 +21,13 @@ export const AdminRolesPage: React.FC = () => {
   const [bio, setBio] = useState(user?.bio || '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Admin Accounts CRUD State
+  // Admin Accounts CRUD State (Super Admin only)
   const [adminList, setAdminList] = useState<AdminUser[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [newAdmin, setNewAdmin] = useState({
     name: '',
     email: '',
@@ -49,27 +52,31 @@ export const AdminRolesPage: React.FC = () => {
   }, [user]);
 
   const loadAdmins = async () => {
+    if (!isSuperAdmin) return;
     setLoadingAdmins(true);
     try {
       const res = await getAllAdminsApi();
       if (res?.success && Array.isArray(res.data)) {
         setAdminList(res.data);
       }
-    } catch {
-      //
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to load administrators');
     } finally {
       setLoadingAdmins(false);
     }
   };
 
   useEffect(() => {
-    loadAdmins();
-  }, []);
+    if (isSuperAdmin) {
+      loadAdmins();
+    }
+  }, [isSuperAdmin]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
     setProfileMsg(null);
+    setErrorMsg(null);
 
     const res = await updateProfile({
       name,
@@ -88,7 +95,7 @@ export const AdminRolesPage: React.FC = () => {
       setPassword('');
       setTimeout(() => setProfileMsg(null), 4000);
     } else {
-      setProfileMsg(res.error || 'Failed to save profile changes');
+      setErrorMsg(res.error || 'Failed to save profile changes');
     }
   };
 
@@ -96,35 +103,39 @@ export const AdminRolesPage: React.FC = () => {
     e.preventDefault();
     if (!newAdmin.email || !newAdmin.password) return;
     setCreatingAdmin(true);
+    setErrorMsg(null);
     try {
       const res = await createAdminUserApi(newAdmin);
       if (res?.success) {
-        setAdminMsg('Changes Saved Successfully');
+        setAdminMsg('Administrator account created successfully');
         setShowAddModal(false);
         setNewAdmin({ name: '', email: '', password: '', role: 'Content Editor', phone: '', designation: '' });
         loadAdmins();
         setTimeout(() => setAdminMsg(null), 4000);
       } else {
-        alert(res?.error || 'Failed to create admin');
+        setErrorMsg(res?.error || 'Failed to create admin');
       }
     } catch (err: any) {
-      alert(err.message || 'Error creating admin');
+      setErrorMsg(err.message || 'Error creating admin');
     } finally {
       setCreatingAdmin(false);
     }
   };
 
   const handleDeleteAdmin = async (id: string) => {
-    if (!window.confirm('Are you sure you want to remove this administrator?')) return;
+    setErrorMsg(null);
     try {
       const res = await deleteAdminUserApi(id);
       if (res?.success) {
-        setAdminMsg('Changes Saved Successfully');
+        setConfirmDeleteId(null);
+        setAdminMsg('Administrator removed successfully');
         loadAdmins();
         setTimeout(() => setAdminMsg(null), 4000);
+      } else {
+        setErrorMsg(res?.error || 'Failed to remove administrator');
       }
-    } catch {
-      //
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to remove administrator');
     }
   };
 
@@ -153,7 +164,7 @@ export const AdminRolesPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Global Success Notification */}
+      {/* Global Success & Error Notifications */}
       {(profileMsg || adminMsg) && (
         <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-400 flex items-center justify-between animate-fadeIn">
           <div className="flex items-center gap-2.5 font-bold">
@@ -161,6 +172,16 @@ export const AdminRolesPage: React.FC = () => {
             <span>{profileMsg || adminMsg}</span>
           </div>
           <span className="text-[10px] text-zinc-400">Database Synced</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400 flex items-center justify-between animate-fadeIn">
+          <div className="flex items-center gap-2.5 font-bold">
+            <AlertCircle className="w-4 h-4 text-red-500" />
+            <span>{errorMsg}</span>
+          </div>
+          <button onClick={() => setErrorMsg(null)} className="text-[10px] text-zinc-400 hover:text-white">Dismiss</button>
         </div>
       )}
 
@@ -283,14 +304,15 @@ export const AdminRolesPage: React.FC = () => {
         </form>
       </div>
 
-      {/* SECTION 2: MULTIPLE ADMINISTRATORS MANAGEMENT */}
+      {/* SECTION 2: MULTIPLE ADMINISTRATORS MANAGEMENT (Super Admin Only) */}
+      {isSuperAdmin && (
       <div className="p-6 bg-[#0D0D0E] border border-white/10 rounded-2xl shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-emerald-400" /> Multiple Administrator Accounts
             </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">Manage administrators, assigned roles, and access credentials in MongoDB.</p>
+            <p className="text-xs text-zinc-400 mt-0.5">Manage administrators, assigned roles, and access credentials.</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -348,13 +370,32 @@ export const AdminRolesPage: React.FC = () => {
                     </span>
                   </td>
                   <td className="p-3 text-right">
-                    <button
-                      onClick={() => handleDeleteAdmin(adm.id)}
-                      className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
-                      title="Delete Admin"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {adm.id === user?.id ? (
+                      <span className="text-[10px] text-zinc-500 font-semibold">Current Session</span>
+                    ) : confirmDeleteId === adm.id ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleDeleteAdmin(adm.id)}
+                          className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold rounded"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold rounded"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(adm.id)}
+                        className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
+                        title="Delete Admin"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -362,6 +403,7 @@ export const AdminRolesPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* SECTION 3: PERMISSION MATRIX */}
       <div className="p-6 bg-[#0D0D0E] border border-white/10 rounded-2xl shadow-xl space-y-4">

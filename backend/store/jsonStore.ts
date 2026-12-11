@@ -4,6 +4,7 @@ import path from 'path';
 import mongoose from 'mongoose';
 import { isMongoConnected } from '../config/mongodb.js';
 import { Member } from '../models/Member.js';
+import { AdmissionApplication } from '../models/AdmissionApplication.js';
 import { Event } from '../models/Event.js';
 import { Gallery } from '../models/Gallery.js';
 import { Announcement } from '../models/Announcement.js';
@@ -22,11 +23,16 @@ import {
 export interface QueryOptions {
   search?: string;
   status?: string;
+  excludeStatuses?: string[];
   category?: string;
   page?: number;
   limit?: number;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
+}
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export interface PaginatedResult<T> {
@@ -191,8 +197,13 @@ export class JsonDataStore {
   }
 
   private getFilePath(collection: string): string {
-    const cleanName = collection.endsWith('.json') ? collection : `${collection}.json`;
-    return path.join(DATA_DIR, cleanName);
+    const safeBase = path.basename(collection).replace(/[^a-zA-Z0-9._-]/g, '');
+    const cleanName = safeBase.endsWith('.json') ? safeBase : `${safeBase}.json`;
+    const resolved = path.resolve(DATA_DIR, cleanName);
+    if (!resolved.startsWith(path.resolve(DATA_DIR) + path.sep)) {
+      throw new Error('Invalid collection path');
+    }
+    return resolved;
   }
 
   private getMongoModel(collectionName: string): mongoose.Model<any> | null {
@@ -201,6 +212,10 @@ export class JsonDataStore {
       case 'members':
       case 'member':
         return Member as mongoose.Model<any>;
+      case 'admissions':
+      case 'admission':
+      case 'admissionapplications':
+        return AdmissionApplication as mongoose.Model<any>;
       case 'events':
       case 'event':
         return Event as mongoose.Model<any>;
@@ -298,18 +313,24 @@ export class JsonDataStore {
 
         const queryObj: any = {};
 
-        if (options.status && options.status !== 'all') {
+        if (typeof options.status === 'string' && options.status && options.status !== 'all') {
           queryObj.status = options.status;
+        } else if (Array.isArray(options.excludeStatuses) && options.excludeStatuses.length > 0) {
+          queryObj.status = { $nin: options.excludeStatuses };
         }
 
-        if (options.category && options.category !== 'all') {
+        if (typeof options.category === 'string' && options.category && options.category !== 'all') {
           queryObj.category = options.category;
         }
 
-        if (options.search && options.search.trim()) {
-          const q = options.search.trim();
+        if (typeof options.search === 'string' && options.search.trim()) {
+          const q = escapeRegex(options.search.trim().slice(0, 120));
           queryObj.$or = [
             { fullName: { $regex: q, $options: 'i' } },
+            { studentFullName: { $regex: q, $options: 'i' } },
+            { applicationId: { $regex: q, $options: 'i' } },
+            { contactNumber: { $regex: q, $options: 'i' } },
+            { whatsappNumber: { $regex: q, $options: 'i' } },
             { name: { $regex: q, $options: 'i' } },
             { title: { $regex: q, $options: 'i' } },
             { email: { $regex: q, $options: 'i' } },
@@ -320,8 +341,10 @@ export class JsonDataStore {
         }
 
         const page = Math.max(1, options.page || 1);
-        const limit = Math.max(1, options.limit || 10);
-        const sortBy = options.sortBy || 'createdAt';
+        const limit = Math.min(500, Math.max(1, options.limit || 10));
+        const sortBy = typeof options.sortBy === 'string' && /^[a-zA-Z0-9_]+$/.test(options.sortBy)
+          ? options.sortBy
+          : 'createdAt';
         const sortOrder = options.sortOrder === 'asc' ? 1 : -1;
 
         const total = await Model.countDocuments(queryObj);
@@ -351,7 +374,7 @@ export class JsonDataStore {
     // Fallback to local JSON files
     let items = await this.readCollection<T>(collection);
 
-    if (options.search && options.search.trim()) {
+    if (typeof options.search === 'string' && options.search.trim()) {
       const q = options.search.toLowerCase().trim();
       items = items.filter((item) =>
         Object.values(item).some((val) =>
@@ -360,11 +383,16 @@ export class JsonDataStore {
       );
     }
 
-    if (options.status && options.status !== 'all') {
+    if (typeof options.status === 'string' && options.status && options.status !== 'all') {
       items = items.filter((item) => item.status === options.status);
+    } else if (Array.isArray(options.excludeStatuses) && options.excludeStatuses.length > 0) {
+      const excluded = new Set(options.excludeStatuses.map((s) => s.toLowerCase()));
+      items = items.filter(
+        (item) => !(typeof item.status === 'string' && excluded.has(item.status.toLowerCase()))
+      );
     }
 
-    if (options.category && options.category !== 'all') {
+    if (typeof options.category === 'string' && options.category && options.category !== 'all') {
       items = items.filter((item) => item.category === options.category);
     }
 

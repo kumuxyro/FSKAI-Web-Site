@@ -7,34 +7,48 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { ArrowRight, Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAdminCMS } from '../../contexts/AdminCMSContext';
+
+const DEFAULT_GALLERY_PREVIEW = [
+  {
+    id: 'g1',
+    title: 'International WKF Kata Precision',
+    category: 'KATA',
+    url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'g2',
+    title: 'Elite Point Kumite Sparring',
+    category: 'KUMITE',
+    url: 'https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'g3',
+    title: 'High-Speed Conditioning & Agility',
+    category: 'ATHLETICS',
+    url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'g4',
+    title: 'Sensei Sunil Gavaskar Master Clinic',
+    category: 'SEMINAR',
+    url: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800',
+  },
+];
 
 export const GalleryPreviewSection: React.FC = () => {
-  const galleryItems = [
-    {
-      id: 'g1',
-      title: 'International WKF Kata Precision',
-      category: 'KATA',
-      url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'g2',
-      title: 'Elite Point Kumite Sparring',
-      category: 'KUMITE',
-      url: 'https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'g3',
-      title: 'High-Speed Conditioning & Agility',
-      category: 'ATHLETICS',
-      url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'g4',
-      title: 'Sensei Sunil Gavaskar Master Clinic',
-      category: 'SEMINAR',
-      url: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800',
-    },
-  ];
+  const { media } = useAdminCMS();
+
+  const cmsPhotos = media
+    .filter((m) => m.status !== 'draft' && m.status !== 'archived' && m.type !== 'video' && m.url)
+    .map((m) => ({
+      id: m.id,
+      title: m.title,
+      category: (m.category || 'GALLERY').toUpperCase(),
+      url: m.url,
+    }));
+
+  const galleryItems = [...cmsPhotos, ...DEFAULT_GALLERY_PREVIEW].slice(0, 4);
 
   return (
     <Section variant="secondary" id="gallery-preview" hasGrid>

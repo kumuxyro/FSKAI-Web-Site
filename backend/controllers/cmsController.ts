@@ -26,6 +26,29 @@ export const getSiteSettings = async (req: Request, res: Response) => {
   }
 };
 
+export const getPublicSiteSettings = async (req: Request, res: Response) => {
+  try {
+    const raw: any = await dataStore.getSingleData('academy', INITIAL_SITE_SETTINGS);
+    const publicSettings = {
+      academyName: raw?.academyName || INITIAL_SITE_SETTINGS.associationName,
+      associationName: raw?.associationName || INITIAL_SITE_SETTINGS.associationName,
+      chiefInstructor: raw?.chiefInstructor || INITIAL_SITE_SETTINGS.chiefInstructor,
+      contactPhone: raw?.contactPhone || INITIAL_SITE_SETTINGS.contactPhone,
+      contactEmail: raw?.contactEmail || INITIAL_SITE_SETTINGS.contactEmail,
+      mainAddress: raw?.mainAddress || INITIAL_SITE_SETTINGS.mainAddress,
+      facebookUrl: raw?.facebookUrl || INITIAL_SITE_SETTINGS.facebookUrl,
+      instagramUrl: raw?.instagramUrl || INITIAL_SITE_SETTINGS.instagramUrl,
+      youtubeUrl: raw?.youtubeUrl || INITIAL_SITE_SETTINGS.youtubeUrl,
+      copyrightText: raw?.copyrightText || INITIAL_SITE_SETTINGS.copyrightText,
+      logoUrl: raw?.logoUrl || '',
+      faviconUrl: raw?.faviconUrl || '',
+    };
+    res.json({ success: true, data: publicSettings });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: 'Failed to load site settings' });
+  }
+};
+
 export const updateSiteSettings = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('academy', req.body);
@@ -51,6 +74,18 @@ export const getHeroBanners = async (req: Request, res: Response) => {
     res.json({ success: true, data: banners });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+export const getPublicHeroBanners = async (req: Request, res: Response) => {
+  try {
+    const banners: any[] = await dataStore.getSingleData('hero_banners', []);
+    const activeBanners = Array.isArray(banners)
+      ? banners.filter((b) => b && b.isActive !== false)
+      : [];
+    res.json({ success: true, data: activeBanners });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: 'Failed to load hero banners' });
   }
 };
 
@@ -82,6 +117,18 @@ export const getHomepageSections = async (req: Request, res: Response) => {
   }
 };
 
+export const getPublicHomepageSections = async (req: Request, res: Response) => {
+  try {
+    const sections: any[] = await dataStore.getSingleData('homepage_sections', []);
+    const visible = Array.isArray(sections)
+      ? sections.filter((s) => s && s.isVisible !== false)
+      : [];
+    res.json({ success: true, data: visible });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: 'Failed to load homepage sections' });
+  }
+};
+
 export const updateHomepageSections = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('homepage_sections', req.body);
@@ -110,6 +157,24 @@ export const getNavMenu = async (req: Request, res: Response) => {
   }
 };
 
+export const getPublicNavMenu = async (req: Request, res: Response) => {
+  try {
+    const nav: any[] = await dataStore.getSingleData('nav_menu', []);
+    // Strip hidden items and ensure no admin links are ever exposed to the public menu
+    const publicNav = Array.isArray(nav)
+      ? nav.filter(
+          (item) =>
+            item &&
+            item.isVisible !== false &&
+            !(typeof item.path === 'string' && item.path.toLowerCase().startsWith('/admin'))
+        )
+      : [];
+    res.json({ success: true, data: publicNav });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: 'Failed to load navigation menu' });
+  }
+};
+
 export const updateNavMenu = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('nav_menu', req.body);
@@ -131,6 +196,21 @@ export const getSEOSettings = async (req: Request, res: Response) => {
   }
 };
 
+export const getPublicSEOSettings = async (req: Request, res: Response) => {
+  try {
+    const raw: any = await dataStore.getSingleData('seo', {});
+    const publicSeo = {
+      siteTitle: raw?.siteTitle || '',
+      metaDescription: raw?.metaDescription || '',
+      keywords: raw?.keywords || '',
+      ogImage: raw?.ogImage || '',
+    };
+    res.json({ success: true, data: publicSeo });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: 'Failed to load SEO settings' });
+  }
+};
+
 export const updateSEOSettings = async (req: Request, res: Response) => {
   try {
     const updated = await dataStore.saveSingleData('seo', req.body);
@@ -148,15 +228,29 @@ const createCollectionHandlers = (collectionName: string) => {
     getAll: async (req: Request, res: Response) => {
       try {
         const result = await dataStore.find(collectionName, {
-          search: req.query.search as string,
-          status: req.query.status as string,
-          category: req.query.category as string,
-          page: req.query.page ? parseInt(req.query.page as string, 10) : 1,
-          limit: req.query.limit ? parseInt(req.query.limit as string, 10) : 100,
+          search: typeof req.query.search === 'string' ? req.query.search : undefined,
+          status: typeof req.query.status === 'string' ? req.query.status : undefined,
+          category: typeof req.query.category === 'string' ? req.query.category : undefined,
+          page: req.query.page ? parseInt(String(req.query.page), 10) : 1,
+          limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 100,
         });
         res.json({ success: true, ...result });
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message });
+      }
+    },
+    getPublicAll: async (req: Request, res: Response) => {
+      try {
+        const result = await dataStore.find(collectionName, {
+          search: typeof req.query.search === 'string' ? req.query.search : undefined,
+          category: typeof req.query.category === 'string' ? req.query.category : undefined,
+          excludeStatuses: ['draft', 'archived', 'inactive', 'unpublished'],
+          page: req.query.page ? parseInt(String(req.query.page), 10) : 1,
+          limit: Math.min(100, req.query.limit ? parseInt(String(req.query.limit), 10) : 100),
+        });
+        res.json({ success: true, ...result });
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: 'Failed to load public content' });
       }
     },
     create: async (req: Request, res: Response) => {

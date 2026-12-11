@@ -6,13 +6,13 @@ export const getAnnouncements = async (req: Request, res: Response) => {
   try {
     const { search, category, status, page, limit, sortBy, sortOrder } = req.query;
     const result = await dataStore.find('announcements.json', {
-      search: search as string,
-      category: category as string,
-      status: status as string,
-      page: page ? parseInt(page as string, 10) : 1,
-      limit: limit ? parseInt(limit as string, 10) : 10,
-      sortBy: (sortBy as string) || 'publishDate',
-      sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
+      search: typeof search === 'string' ? search : undefined,
+      category: typeof category === 'string' ? category : undefined,
+      status: typeof status === 'string' ? status : undefined,
+      page: page ? parseInt(String(page), 10) : 1,
+      limit: limit ? parseInt(String(limit), 10) : 10,
+      sortBy: typeof sortBy === 'string' ? sortBy : 'publishDate',
+      sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
     });
 
     return res.status(200).json({
@@ -23,6 +23,35 @@ export const getAnnouncements = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       error: error.message || 'Failed to fetch announcements.',
+    });
+  }
+};
+
+export const getPublicAnnouncements = async (req: Request, res: Response) => {
+  try {
+    const { search, category, page, limit, sortBy, sortOrder } = req.query;
+    const result = await dataStore.find('announcements.json', {
+      search: typeof search === 'string' ? search : undefined,
+      category: typeof category === 'string' ? category : undefined,
+      excludeStatuses: ['draft', 'archived', 'unpublished'],
+      page: page ? parseInt(String(page), 10) : 1,
+      limit: Math.min(100, limit ? parseInt(String(limit), 10) : 50),
+      sortBy: typeof sortBy === 'string' ? sortBy : 'publishDate',
+      sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
+    });
+
+    const publishedOnly = (result.data || []).filter((item: any) => item.published !== false);
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+      data: publishedOnly,
+      total: publishedOnly.length,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to fetch public announcements.',
     });
   }
 };

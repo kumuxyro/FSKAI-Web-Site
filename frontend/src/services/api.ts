@@ -22,16 +22,34 @@ export interface PaginatedResponse<T> {
   error?: string;
 }
 
+// Keep admin JWT strictly in JS memory (never localStorage/sessionStorage)
+let inMemoryAuthToken: string | null = null;
+let onUnauthorizedCallback: (() => void) | null = null;
+
+// Clean up any legacy persisted tokens from earlier versions
+try {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.removeItem('fskai_admin_token');
+    window.localStorage.removeItem('fskai_admin_user_session');
+  }
+} catch {
+  // Ignore storage restrictions
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorizedCallback = handler;
+}
+
 export function getAuthToken(): string | null {
-  return localStorage.getItem('fskai_admin_token');
+  return inMemoryAuthToken;
 }
 
 export function setAuthToken(token: string) {
-  localStorage.setItem('fskai_admin_token', token);
+  inMemoryAuthToken = token;
 }
 
 export function removeAuthToken() {
-  localStorage.removeItem('fskai_admin_token');
+  inMemoryAuthToken = null;
 }
 
 async function fetchWithAuth<T>(
@@ -53,7 +71,14 @@ async function fetchWithAuth<T>(
     headers,
   });
 
-  const json = await response.json();
+  if (response.status === 401) {
+    removeAuthToken();
+    if (onUnauthorizedCallback) {
+      onUnauthorizedCallback();
+    }
+  }
+
+  const json = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     throw new Error(json.error || `HTTP error! status: ${response.status}`);
@@ -63,15 +88,85 @@ async function fetchWithAuth<T>(
 }
 
 // ==========================================
+// PUBLIC CONTENT READ APIS (No auth required)
+// ==========================================
+export async function getPublicEventsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/events?limit=100`);
+  return res.json();
+}
+
+export async function getPublicGalleryApi() {
+  const res = await fetch(`${API_BASE_URL}/public/gallery?limit=100`);
+  return res.json();
+}
+
+export async function getPublicAnnouncementsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/announcements?limit=100`);
+  return res.json();
+}
+
+export async function getPublicProgramsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/programs?limit=100`);
+  return res.json();
+}
+
+export async function getPublicAchievementsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/achievements?limit=100`);
+  return res.json();
+}
+
+export async function getPublicStoriesApi() {
+  const res = await fetch(`${API_BASE_URL}/public/stories?limit=100`);
+  return res.json();
+}
+
+export async function getPublicInstructorsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/instructors?limit=100`);
+  return res.json();
+}
+
+export async function getPublicLocationsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/locations?limit=100`);
+  return res.json();
+}
+
+export async function getPublicFaqsApi() {
+  const res = await fetch(`${API_BASE_URL}/public/faqs?limit=100`);
+  return res.json();
+}
+
+// ==========================================
 // AUTH API
 // ==========================================
+export async function getAdminSetupStatusApi(): Promise<{ success: boolean; needsSetup: boolean }> {
+  const res = await fetch(`${API_BASE_URL}/admin/setup-status`);
+  const data = await res.json().catch(() => ({ success: false, needsSetup: false }));
+  return data;
+}
+
+export async function setupInitialAdminApi(payload: { name: string; email: string; password: string }) {
+  const res = await fetch(`${API_BASE_URL}/admin/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Setup failed');
+  }
+  if (data.token) {
+    setAuthToken(data.token);
+  }
+  return data;
+}
+
 export async function loginAdminApi(email: string, password: string) {
   const res = await fetch(`${API_BASE_URL}/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || 'Invalid credentials');
   }
@@ -81,15 +176,31 @@ export async function loginAdminApi(email: string, password: string) {
   return data;
 }
 
+export async function logoutAdminApi() {
+  try {
+    if (getAuthToken()) {
+      await fetchWithAuth<any>('/admin/logout', { method: 'POST' });
+    }
+  } catch {
+    // Always clear local token even if server request fails
+  } finally {
+    removeAuthToken();
+  }
+}
+
 export async function getAdminMeApi() {
   return fetchWithAuth<any>('/admin/me');
 }
 
 export async function updateAdminProfileApi(profileData: any) {
-  return fetchWithAuth<any>('/admin/profile', {
+  const res = await fetchWithAuth<any>('/admin/profile', {
     method: 'PUT',
     body: JSON.stringify(profileData),
   });
+  if (res?.token) {
+    setAuthToken(res.token);
+  }
+  return res;
 }
 
 export async function getAllAdminsApi() {
@@ -539,3 +650,138 @@ export async function deleteAuditLogApi(id: string) {
 export async function clearAuditLogsApi() {
   return fetchWithAuth<{ success: boolean; message?: string }>('/admin/logs', { method: 'DELETE' });
 }
+
+// ==========================================
+// ADMISSION APPLICATIONS API
+// ==========================================
+export type AdmissionStatus = 'NEW' | 'UNDER REVIEW' | 'CONTACTED' | 'APPROVED' | 'REJECTED';
+export type KarateExperienceLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface AdmissionApplicationRecord {
+  id: string;
+  applicationId: string;
+  studentFullName: string;
+  dateOfBirth: string;
+  gender: string;
+  parentGuardianName?: string;
+  contactNumber: string;
+  whatsappNumber: string;
+  email: string;
+  residentialAddress: string;
+  city: string;
+  karateExperience: KarateExperienceLevel;
+  interestedProgram: string;
+  preferredLocation: string;
+  additionalInfo?: string;
+  status: AdmissionStatus;
+  adminNotes?: string;
+  notificationStatus?: {
+    emailSent: boolean;
+    whatsappSent: boolean;
+    note?: string;
+  };
+  submittedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SubmitAdmissionPayload {
+  studentFullName: string;
+  dateOfBirth: string;
+  gender: string;
+  parentGuardianName?: string;
+  contactNumber: string;
+  whatsappNumber: string;
+  email: string;
+  residentialAddress: string;
+  city: string;
+  karateExperience: KarateExperienceLevel;
+  interestedProgram: string;
+  preferredLocation: string;
+  additionalInfo?: string;
+  website?: string; // honeypot
+}
+
+export interface SubmitAdmissionResponse {
+  success: boolean;
+  message: string;
+  applicationId: string;
+  submittedAt: string;
+  status: AdmissionStatus;
+  notification?: {
+    emailSent: boolean;
+    whatsappSent: boolean;
+  };
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+export interface AdmissionStatsResponse {
+  success: boolean;
+  stats: {
+    total: number;
+    new: number;
+    underReview: number;
+    contacted: number;
+    approved: number;
+    rejected: number;
+  };
+}
+
+export async function submitAdmissionApplicationApi(
+  payload: SubmitAdmissionPayload
+): Promise<SubmitAdmissionResponse> {
+  const response = await fetch(`${API_BASE_URL}/admissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok || !json.success) {
+    const err: any = new Error(json.error || `Submission failed (HTTP ${response.status})`);
+    err.fieldErrors = json.fieldErrors;
+    throw err;
+  }
+  return json as SubmitAdmissionResponse;
+}
+
+export async function getAdmissionsApi(params: ApiQueryOptions = {}) {
+  const query = new URLSearchParams();
+  if (params.search) query.append('search', params.search);
+  if (params.status) query.append('status', params.status);
+  if (params.page) query.append('page', params.page.toString());
+  if (params.limit) query.append('limit', params.limit.toString());
+  return fetchWithAuth<PaginatedResponse<AdmissionApplicationRecord>>(
+    `/admin/admissions?${query.toString()}`
+  );
+}
+
+export async function getAdmissionStatsApi() {
+  return fetchWithAuth<AdmissionStatsResponse>('/admin/admissions/stats');
+}
+
+export async function getAdmissionByIdApi(id: string) {
+  return fetchWithAuth<{ success: boolean; data: AdmissionApplicationRecord }>(
+    `/admin/admissions/${id}`
+  );
+}
+
+export async function updateAdmissionApi(
+  id: string,
+  payload: { status?: AdmissionStatus; adminNotes?: string }
+) {
+  return fetchWithAuth<{ success: boolean; message?: string; data: AdmissionApplicationRecord }>(
+    `/admin/admissions/${id}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function deleteAdmissionApi(id: string) {
+  return fetchWithAuth<{ success: boolean; message?: string }>(`/admin/admissions/${id}`, {
+    method: 'DELETE',
+  });
+}
+

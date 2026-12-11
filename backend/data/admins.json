@@ -1,0 +1,17 @@
+[
+  {
+    "id": "adm-1797007773280",
+    "name": "FSKAI Chief Administrator",
+    "email": "ck933244@gmail.com",
+    "passwordHash": "$2b$10$KpddTTlyI9LmIRas.tJsWeTSGrt9W6WSyYhAuuCeZE7qsckMdcLY6",
+    "role": "Super Admin",
+    "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop",
+    "dojoBranch": "Central Honbu Dojo",
+    "phone": "",
+    "designation": "Chief Administrator",
+    "bio": "",
+    "status": "active",
+    "lastLogin": "2026-12-11T16:49:33.280Z",
+    "createdAt": "2026-12-11T16:49:33.280Z"
+  }
+]

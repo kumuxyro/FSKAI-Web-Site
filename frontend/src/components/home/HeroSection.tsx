@@ -4,8 +4,26 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Button } from '../common/Button';
 import { Link } from 'react-router-dom';
 import { FskaiLogo } from '../common/FskaiLogo';
+import { useAdminCMS } from '../../contexts/AdminCMSContext';
 
 export const HeroSection: React.FC = () => {
+  const { heroBanners } = useAdminCMS();
+  const activeBanner =
+    heroBanners.find((b) => b.status === 'published') ||
+    heroBanners.find((b) => b.status !== 'draft' && b.status !== 'archived') ||
+    heroBanners[0];
+  const heroBgImage =
+    activeBanner?.bgImage ||
+    'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000';
+  const heroSubtitle =
+    activeBanner?.subtitle ||
+    'Building character through Shotokan Karate and Martial Arts Excellence.';
+  const heroCtaText = activeBanner?.ctaPrimaryText || 'Meet Our Master';
+  const heroCtaLink =
+    activeBanner?.ctaPrimaryLink && !activeBanner.ctaPrimaryLink.toLowerCase().startsWith('/admin')
+      ? activeBanner.ctaPrimaryLink
+      : '/master';
+
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   // Scroll indicator state based on localStorage (shows ONLY once per user)
@@ -66,7 +84,7 @@ export const HeroSection: React.FC = () => {
       {/* Background Image Placeholder with Dark Gradient & Vignette Overlay */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=2000"
+          src={heroBgImage}
           alt="Cinematic Martial Arts Background"
           className="w-full h-full object-cover filter contrast-125 brightness-40 saturate-50 scale-105 transform transition-transform duration-1000"
         />
@@ -123,7 +141,7 @@ export const HeroSection: React.FC = () => {
           transition={{ duration: 0.8, delay: 0.4, ease: 'easeOut' }}
           className="text-[#B3B3B3] text-sm sm:text-lg md:text-xl lg:text-2xl font-sans font-normal max-w-2xl sm:max-w-3xl mx-auto mb-6 sm:mb-8 lg:mb-10 leading-relaxed"
         >
-          &ldquo;Building character through Shotokan Karate and Martial Arts Excellence.&rdquo;
+          &ldquo;{heroSubtitle}&rdquo;
         </motion.p>
 
         {/* 4. Action Button: Single Prominent CTA */}
@@ -133,14 +151,14 @@ export const HeroSection: React.FC = () => {
           transition={{ duration: 0.8, delay: 0.6, ease: 'easeOut' }}
           className="flex justify-center items-center w-full"
         >
-          <Link to="/master" className="w-full sm:w-auto">
+          <Link to={heroCtaLink} className="w-full sm:w-auto">
             <Button
               variant="primary"
               size="xl"
               iconRight={<ArrowRight className="w-5 h-5 ml-1" />}
               className="w-full sm:w-80 justify-center shadow-[0_0_25px_rgba(229,9,20,0.5)] hover:shadow-[0_0_40px_rgba(229,9,20,0.8)] py-3.5 sm:py-4.5 text-base sm:text-lg tracking-widest font-black uppercase transition-all duration-300"
             >
-              Meet Our Master
+              {heroCtaText}
             </Button>
           </Link>
         </motion.div>

@@ -3,33 +3,39 @@ import { ActivityLog } from '../models/ActivityLog.js';
 import { isMongoConnected } from '../config/mongodb.js';
 import { dataStore } from '../store/jsonStore.js';
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const ALLOWED_LOG_SORT_FIELDS = new Set(['createdAt', 'adminName', 'adminRole', 'module', 'actionType']);
+
 export const getAuditLogs = async (req: Request, res: Response) => {
   try {
-    const {
-      search,
-      admin,
-      role,
-      module,
-      actionType,
-      startDate,
-      endDate,
-      page = '1',
-      limit = '15',
-      sortBy = 'createdAt',
-      sortOrder = 'desc',
-    } = req.query;
-
-    const pageNum = parseInt(page as string, 10) || 1;
-    const limitNum = parseInt(limit as string, 10) || 15;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+    const admin = typeof req.query.admin === 'string' ? req.query.admin.trim().slice(0, 120) : '';
+    const role = typeof req.query.role === 'string' ? req.query.role.trim() : '';
+    const module = typeof req.query.module === 'string' ? req.query.module.trim() : '';
+    const actionType = typeof req.query.actionType === 'string' ? req.query.actionType.trim() : '';
+    const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : '';
+    const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : '';
+    const pageNum = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const limitNum = Math.min(200, Math.max(1, parseInt(String(req.query.limit || '15'), 10) || 15));
+    const sortByRaw = typeof req.query.sortBy === 'string' ? req.query.sortBy : 'createdAt';
+    const sortBy = ALLOWED_LOG_SORT_FIELDS.has(sortByRaw) ? sortByRaw : 'createdAt';
+    const sortOrder = req.query.sortOrder === 'asc' ? 'asc' : 'desc';
 
     if (isMongoConnected()) {
+      const andClauses: any[] = [];
       const queryObj: any = {};
 
       if (admin && admin !== 'all') {
-        queryObj.$or = [
-          { adminEmail: { $regex: admin as string, $options: 'i' } },
-          { adminName: { $regex: admin as string, $options: 'i' } },
-        ];
+        const safeAdmin = escapeRegex(admin);
+        andClauses.push({
+          $or: [
+            { adminEmail: { $regex: safeAdmin, $options: 'i' } },
+            { adminName: { $regex: safeAdmin, $options: 'i' } },
+          ],
+        });
       }
 
       if (role && role !== 'all') {
@@ -46,23 +52,36 @@ export const getAuditLogs = async (req: Request, res: Response) => {
 
       if (startDate || endDate) {
         queryObj.createdAt = {};
-        if (startDate) queryObj.createdAt.$gte = new Date(startDate as string);
-        if (endDate) queryObj.createdAt.$lte = new Date(endDate as string);
+        if (startDate) {
+          const parsedStart = new Date(startDate);
+          if (!isNaN(parsedStart.getTime())) queryObj.createdAt.$gte = parsedStart;
+        }
+        if (endDate) {
+          const parsedEnd = new Date(endDate);
+          if (!isNaN(parsedEnd.getTime())) queryObj.createdAt.$lte = parsedEnd;
+        }
+        if (Object.keys(queryObj.createdAt).length === 0) delete queryObj.createdAt;
       }
 
-      if (search && (search as string).trim() !== '') {
-        const sRegex = new RegExp((search as string).trim(), 'i');
-        queryObj.$or = [
-          { adminName: sRegex },
-          { adminEmail: sRegex },
-          { module: sRegex },
-          { actionType: sRegex },
-          { description: sRegex },
-        ];
+      if (search !== '') {
+        const sRegex = new RegExp(escapeRegex(search), 'i');
+        andClauses.push({
+          $or: [
+            { adminName: sRegex },
+            { adminEmail: sRegex },
+            { module: sRegex },
+            { actionType: sRegex },
+            { description: sRegex },
+          ],
+        });
+      }
+
+      if (andClauses.length > 0) {
+        queryObj.$and = andClauses;
       }
 
       const sortObj: any = {};
-      sortObj[sortBy as string] = sortOrder === 'asc' ? 1 : -1;
+      sortObj[sortBy] = sortOrder === 'asc' ? 1 : -1;
 
       const total = await (ActivityLog as any).countDocuments(queryObj);
       const logs = await (ActivityLog as any)
@@ -83,20 +102,21 @@ export const getAuditLogs = async (req: Request, res: Response) => {
 
     // JSON Store fallback
     const result = await dataStore.find('activity_logs.json', {
-      search: search as string,
+      search,
       status: 'all',
-      page: pageNum,
-      limit: limitNum,
-      sortBy: sortBy as string,
-      sortOrder: sortOrder as 'asc' | 'desc',
+      page: 1,
+      limit: 10000,
+      sortBy,
+      sortOrder,
     });
 
     let filtered = result.data;
     if (admin && admin !== 'all') {
+      const adminLower = admin.toLowerCase();
       filtered = filtered.filter(
         (i: any) =>
-          i.adminEmail?.toLowerCase().includes((admin as string).toLowerCase()) ||
-          i.adminName?.toLowerCase().includes((admin as string).toLowerCase())
+          i.adminEmail?.toLowerCase().includes(adminLower) ||
+          i.adminName?.toLowerCase().includes(adminLower)
       );
     }
     if (role && role !== 'all') {
@@ -108,14 +128,31 @@ export const getAuditLogs = async (req: Request, res: Response) => {
     if (actionType && actionType !== 'all') {
       filtered = filtered.filter((i: any) => i.actionType === actionType);
     }
+    if (startDate) {
+      const sTime = new Date(startDate).getTime();
+      if (!isNaN(sTime)) {
+        filtered = filtered.filter((i: any) => new Date(i.createdAt).getTime() >= sTime);
+      }
+    }
+    if (endDate) {
+      const eTime = new Date(endDate).getTime();
+      if (!isNaN(eTime)) {
+        filtered = filtered.filter((i: any) => new Date(i.createdAt).getTime() <= eTime);
+      }
+    }
+
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limitNum) || 1;
+    const startIdx = (pageNum - 1) * limitNum;
+    const paged = filtered.slice(startIdx, startIdx + limitNum);
 
     return res.status(200).json({
       success: true,
-      data: filtered,
-      total: result.total,
-      page: result.page,
-      limit: result.limit,
-      totalPages: result.totalPages,
+      data: paged,
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages,
     });
   } catch (error: any) {
     return res.status(500).json({

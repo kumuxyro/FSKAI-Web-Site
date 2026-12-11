@@ -7,60 +7,75 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { ArrowRight, Clock, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useAdminCMS } from '../../contexts/AdminCMSContext';
+
+const DEFAULT_HOME_PROGRAMS = [
+  {
+    id: 'kids',
+    title: 'Kids Division',
+    age: 'Ages 5 - 10',
+    tagline: 'Agility, Confidence & Behavioral Focus',
+    description: 'Building strong motor control, focus, spatial awareness, and respect through high-energy martial drills and confidence games.',
+    image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'teenagers',
+    title: 'Teenagers Division',
+    age: 'Ages 11 - 16',
+    tagline: 'Speed, Discipline & Junior Kumite',
+    description: 'Channeling adolescent energy into athletic power, high-speed point sparring, traditional kata accuracy, and peer leadership.',
+    image: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'adults',
+    title: 'Adults Division',
+    age: 'Ages 17+',
+    tagline: 'Combat Conditioning & Self-Defense',
+    description: 'Intense physical stamina, full-body metabolic conditioning, stress relief, and practical Shotokan tactical defense for busy professionals.',
+    image: 'https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'womens-defense',
+    title: "Women's Self Defence",
+    age: 'All Ages',
+    tagline: 'Tactical Awareness & Muscle Memory',
+    description: 'Specialized physical empowerment curriculum focused on situational awareness, quick release escapes, strike biomechanics, and threat neutralization.',
+    image: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'pro-athletes',
+    title: 'Professional Athletes',
+    age: 'WKF Competitors',
+    tagline: 'Championship Point Kumite & Kata',
+    description: 'High-performance national squad training. Includes reaction timing analysis, tournament simulation, physical strength, and mental coaching.',
+    image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800',
+  },
+  {
+    id: 'black-belt-prep',
+    title: 'Black Belt Preparation',
+    age: 'Senior Belts',
+    tagline: 'Bunkai Mastery & Dan Grading',
+    description: 'Comprehensive Dan ranking curriculum under Sensei Sunil Gavaskar. Deep study of advanced Shotokan Katas, applications, and instructor pedagogy.',
+    image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
+  },
+];
 
 export const ProgramsSection: React.FC = () => {
   const { openTrialModal } = useNavigation();
+  const { programs: cmsPrograms } = useAdminCMS();
 
-  const programs = [
-    {
-      id: 'kids',
-      title: 'Kids Division',
-      age: 'Ages 5 - 10',
-      tagline: 'Agility, Confidence & Behavioral Focus',
-      description: 'Building strong motor control, focus, spatial awareness, and respect through high-energy martial drills and confidence games.',
-      image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'teenagers',
-      title: 'Teenagers Division',
-      age: 'Ages 11 - 16',
-      tagline: 'Speed, Discipline & Junior Kumite',
-      description: 'Channeling adolescent energy into athletic power, high-speed point sparring, traditional kata accuracy, and peer leadership.',
-      image: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'adults',
-      title: 'Adults Division',
-      age: 'Ages 17+',
-      tagline: 'Combat Conditioning & Self-Defense',
-      description: 'Intense physical stamina, full-body metabolic conditioning, stress relief, and practical Shotokan tactical defense for busy professionals.',
-      image: 'https://images.unsplash.com/photo-1509563882259-39533f417084?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'womens-defense',
-      title: "Women's Self Defence",
-      age: 'All Ages',
-      tagline: 'Tactical Awareness & Muscle Memory',
-      description: 'Specialized physical empowerment curriculum focused on situational awareness, quick release escapes, strike biomechanics, and threat neutralization.',
-      image: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'pro-athletes',
-      title: 'Professional Athletes',
-      age: 'WKF Competitors',
-      tagline: 'Championship Point Kumite & Kata',
-      description: 'High-performance national squad training. Includes reaction timing analysis, tournament simulation, physical strength, and mental coaching.',
-      image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800',
-    },
-    {
-      id: 'black-belt-prep',
-      title: 'Black Belt Preparation',
-      age: 'Senior Belts',
-      tagline: 'Bunkai Mastery & Dan Grading',
-      description: 'Comprehensive Dan ranking curriculum under Sensei Sunil Gavaskar. Deep study of advanced Shotokan Katas, applications, and instructor pedagogy.',
-      image: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=800',
-    },
-  ];
+  const publishedCms = cmsPrograms
+    .filter((p) => p.status !== 'draft' && p.status !== 'archived')
+    .map((p, i) => ({
+      id: p.id,
+      title: p.title,
+      age: p.ageGroup || 'All Ages',
+      tagline: p.beltRequirement || p.schedule || 'Shotokan Curriculum',
+      description: p.description,
+      image: p.image || DEFAULT_HOME_PROGRAMS[i % DEFAULT_HOME_PROGRAMS.length].image,
+    }));
+
+  const programs = publishedCms.length > 0 ? publishedCms : DEFAULT_HOME_PROGRAMS;
 
   return (
     <Section variant="primary" id="programs">

@@ -60,12 +60,21 @@ export const AdminActivityLogsPage: React.FC = () => {
 
   // Modals & Notifications
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const [logToDelete, setLogToDelete] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
+    setErrorBanner(null);
     setNotification(msg);
     setTimeout(() => setNotification(null), 4000);
+  };
+
+  const showError = (msg: string) => {
+    setNotification(null);
+    setErrorBanner(msg);
+    setTimeout(() => setErrorBanner(null), 5000);
   };
 
   const fetchStats = async () => {
@@ -133,27 +142,26 @@ export const AdminActivityLogsPage: React.FC = () => {
 
   const handleDeleteLog = async (id: string) => {
     if (!isSuperAdmin) {
-      alert('Security Restriction: Only Super Admins can delete audit logs.');
+      showError('Security Restriction: Only Super Admins can delete audit logs.');
       return;
     }
-
-    if (!window.confirm('Are you sure you want to permanently delete this audit log entry?')) return;
 
     try {
       const res = await deleteAuditLogApi(id);
       if (res?.success) {
+        setLogToDelete(null);
         showToast('Activity Log Deleted Successfully');
         fetchLogs();
         fetchStats();
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to delete log entry.');
+      showError(err.message || 'Failed to delete log entry.');
     }
   };
 
   const handleClearAllLogs = async () => {
     if (!isSuperAdmin) {
-      alert('Security Restriction: Only Super Admins can clear all audit logs.');
+      showError('Security Restriction: Only Super Admins can clear all audit logs.');
       return;
     }
 
@@ -166,126 +174,93 @@ export const AdminActivityLogsPage: React.FC = () => {
         fetchStats();
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to clear activity logs.');
+      showError(err.message || 'Failed to clear activity logs.');
     }
   };
 
   // Export handlers
   const handleExportCSV = () => {
     if (!isSuperAdmin) {
-      alert('Security Restriction: Only Super Admins can export audit logs.');
+      showError('Security Restriction: Only Super Admins can export audit logs.');
       return;
     }
 
     if (logs.length === 0) {
-      alert('No activity log entries to export.');
+      showError('No activity log entries to export.');
       return;
     }
 
     const headers = ['Activity ID', 'Admin Name', 'Admin Email', 'Admin Role', 'Action Type', 'Module', 'Description', 'Affected Record ID', 'IP Address', 'Browser', 'OS', 'Date & Time'];
     const rows = logs.map((l) => [
-      `"${l.id}"`,
-      `"${l.adminName || ''}"`,
-      `"${l.adminEmail || ''}"`,
-      `"${l.adminRole || ''}"`,
-      `"${l.actionType || ''}"`,
-      `"${l.module || ''}"`,
-      `"${(l.description || '').replace(/"/g, '""')}"`,
-      `"${l.affectedRecordId || ''}"`,
-      `"${l.ipAddress || ''}"`,
-      `"${l.browser || ''}"`,
-      `"${l.os || ''}"`,
+      `"${String(l.id || '').replace(/"/g, '""')}"`,
+      `"${String(l.adminName || '').replace(/"/g, '""')}"`,
+      `"${String(l.adminEmail || '').replace(/"/g, '""')}"`,
+      `"${String(l.adminRole || '').replace(/"/g, '""')}"`,
+      `"${String(l.actionType || '').replace(/"/g, '""')}"`,
+      `"${String(l.module || '').replace(/"/g, '""')}"`,
+      `"${String(l.description || '').replace(/"/g, '""')}"`,
+      `"${String(l.affectedRecordId || '').replace(/"/g, '""')}"`,
+      `"${String(l.ipAddress || '').replace(/"/g, '""')}"`,
+      `"${String(l.browser || '').replace(/"/g, '""')}"`,
+      `"${String(l.os || '').replace(/"/g, '""')}"`,
       `"${new Date(l.createdAt).toLocaleString('en-IN')}"`,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvText = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `FSKAI_Activity_Logs_${new Date().toISOString().split('T')[0]}.csv`);
+    link.href = url;
+    link.download = `FSKAI_Activity_Logs_${new Date().toISOString().split('T')[0]}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
     showToast('Activity Logs Exported as CSV Successfully');
   };
 
   const handleExportExcel = () => {
     if (!isSuperAdmin) {
-      alert('Security Restriction: Only Super Admins can export audit logs.');
+      showError('Security Restriction: Only Super Admins can export audit logs.');
       return;
     }
-    // Using CSV formatted for Excel compatibility
     handleExportCSV();
   };
 
   const handlePrintPDF = () => {
     if (!isSuperAdmin) {
-      alert('Security Restriction: Only Super Admins can print/export PDF audit logs.');
+      showError('Security Restriction: Only Super Admins can print or export audit logs.');
       return;
     }
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (logs.length === 0) {
+      showError('No activity log entries to export.');
+      return;
+    }
 
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>FSKAI Audit Logs Report</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 20px; color: #111; }
-            h1 { color: #E50914; margin-bottom: 4px; }
-            p.sub { font-size: 12px; color: #666; margin-bottom: 20px; }
-            table { width: 100%; border-collapse: collapse; font-size: 11px; }
-            th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
-            th { background-color: #f4f4f4; }
-            .badge { font-weight: bold; padding: 2px 4px; border-radius: 3px; font-size: 10px; }
-          </style>
-        </head>
-        <body>
-          <h1>FSKAI Admin Dashboard - Activity Audit Logs</h1>
-          <p class="sub">Generated on ${new Date().toLocaleString('en-IN')} by ${user?.name} (${user?.role})</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Date & Time</th>
-                <th>Administrator</th>
-                <th>Role</th>
-                <th>Action & Module</th>
-                <th>Description</th>
-                <th>IP & Client</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${logs
-                .map(
-                  (l) => `
-                <tr>
-                  <td>${new Date(l.createdAt).toLocaleString('en-IN')}</td>
-                  <td><b>${l.adminName}</b><br/>${l.adminEmail}</td>
-                  <td>${l.adminRole}</td>
-                  <td><b>${l.actionType}</b> (${l.module})</td>
-                  <td>${l.description}</td>
-                  <td>${l.ipAddress || '127.0.0.1'}<br/>${l.browser || 'Browser'} / ${l.os || 'OS'}</td>
-                </tr>
-              `
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </body>
-      </html>
-    `;
+    // Export a safe plain-text audit report (avoids popups and HTML injection)
+    const lines = [
+      'FSKAI ADMIN DASHBOARD - ACTIVITY AUDIT LOGS',
+      `Generated: ${new Date().toLocaleString('en-IN')}`,
+      `Requested By: ${user?.name || 'Admin'} (${user?.role || ''})`,
+      '========================================================================',
+      ...logs.map(
+        (l) =>
+          `[${new Date(l.createdAt).toLocaleString('en-IN')}] ${l.adminName} (${l.adminEmail} | ${l.adminRole}) - ${l.actionType} [${l.module}]: ${l.description}`
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `FSKAI_Audit_Report_${new Date().toISOString().split('T')[0]}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 500);
-
-    showToast('Activity Logs Print / PDF Document Prepared');
+    showToast('Activity Audit Report Downloaded');
   };
 
   const getActionBadgeColor = (actionType: string) => {
@@ -333,11 +308,17 @@ export const AdminActivityLogsPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Global Security Toast Notification */}
+        {/* Global Security Toast Notifications */}
         {notification && (
           <div className="p-3 px-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-400 flex items-center gap-2 font-bold shadow-lg animate-fadeIn">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>{notification}</span>
+          </div>
+        )}
+        {errorBanner && (
+          <div className="p-3 px-4 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400 flex items-center gap-2 font-bold shadow-lg animate-fadeIn">
+            <AlertTriangle className="w-4 h-4 text-red-400" />
+            <span>{errorBanner}</span>
           </div>
         )}
       </div>
@@ -652,13 +633,30 @@ export const AdminActivityLogsPage: React.FC = () => {
                         </button>
 
                         {isSuperAdmin && (
-                          <button
-                            onClick={() => handleDeleteLog(log.id)}
-                            className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                            title="Delete Log Entry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          logToDelete === log.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => handleDeleteLog(log.id)}
+                                className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold rounded"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                onClick={() => setLogToDelete(null)}
+                                className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold rounded"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setLogToDelete(log.id)}
+                              className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                              title="Delete Log Entry"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )
                         )}
                       </div>
                     </td>

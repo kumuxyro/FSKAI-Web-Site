@@ -5,31 +5,140 @@ dotenv.config();
 
 let mongoConnected = false;
 
+const encodeCredentialComponent = (value: string): string => {
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  return encodeURIComponent(decoded);
+};
+
+const isPlaceholderUri = (uri: string): boolean => {
+  const lower = uri.toLowerCase();
+  return (
+    !uri ||
+    lower.includes('username:password') ||
+    lower.includes('<username>') ||
+    lower.includes('<password>') ||
+    lower.includes('<db_password>') ||
+    lower.includes('<cluster') ||
+    lower.includes('your_mongodb_uri')
+  );
+};
+
 export const sanitizeMongoUri = (rawUri: string): string => {
   let uri = rawUri.trim();
 
-  // Fix accidental protocol typo if present
-  if (uri.startsWith('mongodb+server://')) {
-    uri = uri.replace('mongodb+server://', 'mongodb+srv://');
+  // Strip accidental "MONGODB_URI=" prefix if pasted directly from a .env file
+  uri = uri.replace(/^MONGODB_URI\s*=\s*/i, '').trim();
+
+  // Strip surrounding single or double quotes
+  if (
+    (uri.startsWith('"') && uri.endsWith('"')) ||
+    (uri.startsWith("'") && uri.endsWith("'"))
+  ) {
+    uri = uri.slice(1, -1).trim();
   }
 
-  // Remove port numbers from mongodb+srv:// URIs as SRV records handle ports
-  if (uri.startsWith('mongodb+srv://')) {
-    uri = uri.replace(/(mongodb\+srv:\/\/(?:[^@\/]+@)?([^:\/?]+)):[0-9]+/, '$1');
+  // Normalize accidental protocol typos or uppercase scheme
+  uri = uri.replace(/^mongodb\+server:\/\//i, 'mongodb+srv://');
+  uri = uri.replace(/^mongodb\+srv:\/\//i, 'mongodb+srv://');
+  uri = uri.replace(/^mongodb:\/\//i, 'mongodb://');
+
+  const schemeMatch = uri.match(/^(mongodb(?:\+srv)?):\/\/([\s\S]+)$/i);
+  if (!schemeMatch) {
+    return uri;
   }
 
-  return uri;
+  let scheme = schemeMatch[1].toLowerCase();
+  const remainder = schemeMatch[2];
+
+  // Locate query string '?' that occurs after the authority (never followed by '@')
+  let queryIdx = -1;
+  for (let i = remainder.indexOf('?'); i !== -1; i = remainder.indexOf('?', i + 1)) {
+    if (!remainder.slice(i + 1).includes('@')) {
+      queryIdx = i;
+      break;
+    }
+  }
+
+  const beforeQuery = queryIdx === -1 ? remainder : remainder.slice(0, queryIdx);
+  const queryPart = queryIdx === -1 ? '' : remainder.slice(queryIdx);
+
+  // Split userinfo from host+path using the last '@' so unencoded '@' or '/' in passwords work
+  const lastAtIdx = beforeQuery.lastIndexOf('@');
+  let userInfoRaw = '';
+  let hostAndPath = beforeQuery;
+
+  if (lastAtIdx !== -1) {
+    userInfoRaw = beforeQuery.slice(0, lastAtIdx);
+    hostAndPath = beforeQuery.slice(lastAtIdx + 1);
+  }
+
+  const slashIdx = hostAndPath.indexOf('/');
+  let hostsPart = (slashIdx === -1 ? hostAndPath : hostAndPath.slice(0, slashIdx)).trim();
+  const pathPart = slashIdx === -1 ? '' : hostAndPath.slice(slashIdx);
+
+  // Percent-encode credentials safely so special characters (: / ? # [ ] @) never corrupt host parsing
+  let encodedUserInfo = '';
+  if (userInfoRaw) {
+    const firstColon = userInfoRaw.indexOf(':');
+    if (firstColon === -1) {
+      encodedUserInfo = `${encodeCredentialComponent(userInfoRaw)}@`;
+    } else {
+      const user = userInfoRaw.slice(0, firstColon);
+      const pass = userInfoRaw.slice(firstColon + 1);
+      encodedUserInfo = `${encodeCredentialComponent(user)}:${encodeCredentialComponent(pass)}@`;
+    }
+  }
+
+  // Enforce mongodb+srv:// specification: single SRV hostname, never a port number or ':'
+  if (scheme === 'mongodb+srv') {
+    const isMultiHost = hostsPart.includes(',');
+    const isLocalOrIpHost =
+      /^(localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3})(?::\s*\d*)?$/i.test(hostsPart);
+
+    if (isMultiHost || isLocalOrIpHost) {
+      scheme = 'mongodb';
+      hostsPart = hostsPart.replace(/\s+/g, '');
+    } else if (hostsPart.includes(':')) {
+      const colonIdx = hostsPart.indexOf(':');
+      const hostOnly = hostsPart.slice(0, colonIdx).trim();
+      const portLike = hostsPart.slice(colonIdx + 1).trim();
+
+      // Incomplete URI missing '@cluster' (e.g. "mongodb+srv://myuser:mypass")
+      if (!userInfoRaw && !hostOnly.includes('.') && portLike !== '' && !/^\d+$/.test(portLike)) {
+        return '';
+      }
+
+      // Strip port number, placeholder port, or stray trailing colon from SRV hostname
+      hostsPart = hostOnly;
+    }
+  }
+
+  if (!hostsPart) {
+    return '';
+  }
+
+  return `${scheme}://${encodedUserInfo}${hostsPart}${pathPart}${queryPart}`;
 };
 
 export const connectMongoDB = async (): Promise<boolean> => {
   const rawMongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
-  if (!rawMongoUri || rawMongoUri.trim() === '' || rawMongoUri.includes('username:password')) {
+  if (!rawMongoUri || isPlaceholderUri(rawMongoUri.trim())) {
     console.log('ℹ️ MONGODB_URI not configured or using default template. Operating in hybrid/local mode.');
     return false;
   }
 
   const mongoUri = sanitizeMongoUri(rawMongoUri);
+
+  if (!mongoUri || (!mongoUri.startsWith('mongodb://') && !mongoUri.startsWith('mongodb+srv://'))) {
+    console.warn('ℹ️ MONGODB_URI appears incomplete or malformed. Operating in hybrid/local mode.');
+    return false;
+  }
 
   try {
     mongoose.set('strictQuery', false);
@@ -41,7 +150,7 @@ export const connectMongoDB = async (): Promise<boolean> => {
     console.log('✅ MongoDB Connected Successfully');
     return true;
   } catch (error: any) {
-    console.error('❌ MongoDB Connection Error:', error.message || error);
+    console.warn('⚠️ MongoDB connection unavailable, continuing in local fallback mode:', error?.message || error);
     mongoConnected = false;
     return false;
   }

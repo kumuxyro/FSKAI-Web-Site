@@ -1,0 +1,46 @@
+[
+  {
+    "adminName": "System Administrator",
+    "adminEmail": "system@fskai.local",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Delete Admission Application",
+    "module": "Admission Applications",
+    "description": "Deleted admission application FSKAI-2026-024864 for \"TEST_APPLICANT_FSKAI_QA\"",
+    "affectedRecordId": "FSKAI-2026-024864",
+    "ipAddress": "127.0.0.1",
+    "browser": "Chrome / Modern Browser",
+    "os": "Linux / Cloud Host",
+    "oldValue": {
+      "applicationId": "FSKAI-2026-024864",
+      "studentFullName": "TEST_APPLICANT_FSKAI_QA",
+      "status": "UNDER REVIEW"
+    },
+    "newValue": null,
+    "createdAt": "2026-12-11T16:49:47.293Z",
+    "id": "act-1797007787293"
+  },
+  {
+    "adminName": "System Administrator",
+    "adminEmail": "system@fskai.local",
+    "adminRole": "Super Admin",
+    "adminAvatar": "",
+    "actionType": "Update Admission Application",
+    "module": "Admission Applications",
+    "description": "Update Admission Application FSKAI-2026-024864 for \"TEST_APPLICANT_FSKAI_QA\" (Status: UNDER REVIEW)",
+    "affectedRecordId": "FSKAI-2026-024864",
+    "ipAddress": "127.0.0.1",
+    "browser": "Chrome / Modern Browser",
+    "os": "Linux / Cloud Host",
+    "oldValue": {
+      "status": "NEW",
+      "adminNotes": ""
+    },
+    "newValue": {
+      "status": "UNDER REVIEW",
+      "adminNotes": "QA test note: verified status update."
+    },
+    "createdAt": "2026-12-11T16:49:47.288Z",
+    "id": "act-1797007787289"
+  }
+]

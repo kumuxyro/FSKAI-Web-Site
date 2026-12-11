@@ -8,8 +8,27 @@ import { Button } from '../common/Button';
 import { Award, ShieldCheck, ArrowRight, Flame, Trophy, Users, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ACADEMY_INFO, TRIBUTE_COPY } from '../../constants/academy';
+import { useAdminCMS } from '../../contexts/AdminCMSContext';
 
 export const MasterSection: React.FC = () => {
+  const { instructors, siteSettings } = useAdminCMS();
+  const leadInstructor =
+    instructors.find(
+      (i) =>
+        i.status !== 'draft' &&
+        (i.name?.toLowerCase().includes('sunil') || i.role?.toLowerCase().includes('chief') || i.role?.toLowerCase().includes('president'))
+    ) || instructors.find((i) => i.status !== 'draft');
+
+  const masterName = leadInstructor?.name || ACADEMY_INFO.masterName;
+  const masterRank = leadInstructor?.danRank || '8th Dan Black Belt';
+  const masterRole = leadInstructor?.role || 'International President & Master';
+  const masterPhoto =
+    leadInstructor?.image ||
+    'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000';
+  const masterBio =
+    leadInstructor?.teachingPhilosophy ||
+    'Sensei Sunil Gavaskar has devoted over three decades to building physical power, mental composure, and championship pedigree across Asia and internationally. Under his vision, FSKAI has trained thousands of disciplined martial artists, certified international referees, and fielded national championship squads.';
+
   const stats = [
     { label: 'Years of Experience', value: '30+', icon: Clock },
     { label: 'Students Trained', value: '15,000+', icon: Users },
@@ -23,7 +42,7 @@ export const MasterSection: React.FC = () => {
         <SectionTitle
           eyebrow="International Leadership"
           title="MEET OUR MASTER"
-          subtitle="Founder, President & Chief Instructor of Funakoshi Shotokan Karate Association International."
+          subtitle={`Founder, President & Chief Instructor of ${siteSettings?.associationName || 'Funakoshi Shotokan Karate Association International'}.`}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center mt-12">
@@ -37,19 +56,19 @@ export const MasterSection: React.FC = () => {
           >
             <div className="relative rounded-2xl overflow-hidden border border-[#2A2A2A] shadow-2xl group">
               <img
-                src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=1000"
-                alt="Sensei Sunil Gavaskar - President FSKAI"
+                src={masterPhoto}
+                alt={`${masterName} - President FSKAI`}
                 className="w-full h-[580px] object-cover filter contrast-125 brightness-95 group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/30 to-transparent" />
               
               <div className="absolute bottom-6 left-6 right-6">
-                <Badge variant="red" className="mb-2">8th Dan Black Belt</Badge>
+                <Badge variant="red" className="mb-2">{masterRank}</Badge>
                 <h3 className="text-3xl sm:text-4xl font-display-sports font-black text-white uppercase tracking-tight">
-                  {ACADEMY_INFO.masterName}
+                  {masterName}
                 </h3>
                 <p className="text-xs text-[#E50914] font-extrabold tracking-widest uppercase mt-1">
-                  International President & Master
+                  {masterRole}
                 </p>
               </div>
             </div>
@@ -78,7 +97,7 @@ export const MasterSection: React.FC = () => {
               </blockquote>
 
               <p className="text-sm text-[#B3B3B3] leading-relaxed">
-                Sensei Sunil Gavaskar has devoted over three decades to building physical power, mental composure, and championship pedigree across Asia and internationally. Under his vision, FSKAI has trained thousands of disciplined martial artists, certified international referees, and fielded national championship squads.
+                {masterBio}
               </p>
             </div>
 

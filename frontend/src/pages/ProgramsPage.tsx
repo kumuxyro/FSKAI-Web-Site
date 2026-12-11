@@ -6,10 +6,30 @@ import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useAdminCMS } from '../contexts/AdminCMSContext';
 import { Clock, Check } from 'lucide-react';
 
 export const ProgramsPage: React.FC = () => {
   const { openTrialModal } = useNavigation();
+  const { programs: cmsPrograms } = useAdminCMS();
+
+  const publishedCms = cmsPrograms
+    .filter((p) => p.status !== 'draft' && p.status !== 'archived')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      ageGroup: p.ageGroup || 'All Ages',
+      intensity: p.category || 'Structured Training',
+      tagline: p.beltRequirement || 'Traditional Shotokan Curriculum',
+      description: p.description,
+      schedule: p.schedule || 'Mon / Wed / Fri',
+      features: [
+        p.beltRequirement ? `Belt Level: ${p.beltRequirement}` : 'Traditional Shotokan Kata & Kumite',
+        p.fee ? `Tuition: ${p.fee}` : 'Belt Progression Certification',
+      ],
+    }));
+
+  const displayPrograms = publishedCms.length > 0 ? publishedCms : PROGRAMS_LIST;
 
   return (
     <PageLayout
@@ -21,7 +41,7 @@ export const ProgramsPage: React.FC = () => {
     >
       <Section variant="primary">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
-          {PROGRAMS_LIST.map((prog) => (
+          {displayPrograms.map((prog) => (
             <Card key={prog.id} variant="surface" redAccentBorder hoverEffect className="flex flex-col justify-between p-8">
               <div>
                 <div className="flex items-center justify-between mb-4">

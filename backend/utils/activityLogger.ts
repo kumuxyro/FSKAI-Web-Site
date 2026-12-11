@@ -43,10 +43,10 @@ export async function recordActivityLog(opts: RecordLogOptions) {
     const req = opts.req;
     const reqUser = (req as any)?.user;
 
-    const adminName = opts.adminName || reqUser?.name || 'Hanshi Sunil Gavaskar';
-    const adminEmail = opts.adminEmail || reqUser?.email || 'ck933244@gmail.com';
+    const adminName = opts.adminName || reqUser?.name || 'System Administrator';
+    const adminEmail = opts.adminEmail || reqUser?.email || 'system@fskai.local';
     const adminRole = opts.adminRole || reqUser?.role || 'Super Admin';
-    const adminAvatar = opts.adminAvatar || reqUser?.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop';
+    const adminAvatar = opts.adminAvatar || reqUser?.avatar || '';
 
     const rawIp = req?.headers?.['x-forwarded-for'] || req?.socket?.remoteAddress || req?.ip || '127.0.0.1';
     const ipAddress = Array.isArray(rawIp) ? rawIp[0] : (typeof rawIp === 'string' ? rawIp.split(',')[0].trim() : '127.0.0.1');

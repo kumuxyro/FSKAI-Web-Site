@@ -37,14 +37,14 @@ import {
 } from '../constants/adminInitialData';
 
 import {
-  getEventsApi,
+  getPublicEventsApi,
   createEventApi,
   updateEventApi,
   deleteEventApi,
-  getGalleryApi,
+  getPublicGalleryApi,
   createGalleryItemApi,
   deleteGalleryItemApi,
-  getAnnouncementsApi,
+  getPublicAnnouncementsApi,
   createAnnouncementApi,
   updateAnnouncementApi,
   deleteAnnouncementApi,
@@ -58,33 +58,42 @@ import {
   updateNavMenuApi,
   getSEOSettingsApi,
   updateSEOSettingsApi,
-  getProgramsApi,
+  getPublicProgramsApi,
   createProgramApi,
   updateProgramApi,
   deleteProgramApi,
-  getAchievementsApi,
+  getPublicAchievementsApi,
   createAchievementApi,
   updateAchievementApi,
   deleteAchievementApi,
-  getStoriesApi,
+  getPublicStoriesApi,
   createStoryApi,
   updateStoryApi,
   deleteStoryApi,
-  getInstructorsApi,
+  getPublicInstructorsApi,
   createInstructorApi,
   updateInstructorApi,
   deleteInstructorApi,
-  getLocationsApi,
+  getPublicLocationsApi,
   createLocationApi,
   updateLocationApi,
   deleteLocationApi,
-  getFaqsApi,
+  getPublicFaqsApi,
   createFaqApi,
   updateFaqApi,
   deleteFaqApi,
 } from '../services/api';
 
 const CMS_STORAGE_KEY_PREFIX = 'fskai_cms_v1_';
+
+// Remove legacy audit log cache from public browser storage
+try {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.removeItem(CMS_STORAGE_KEY_PREFIX + 'logs');
+  }
+} catch {
+  // ignore
+}
 
 function getStorage<T>(key: string, defaultValue: T): T {
   try {
@@ -209,114 +218,163 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [navMenu, setNavMenu] = useState<NavMenuCMSItem[]>(() => getStorage('nav_menu', INITIAL_NAV_MENU));
   const [seoSettings, setSeoSettings] = useState<SEOSettingsCMS>(() => getStorage('seo', INITIAL_SEO_SETTINGS));
   const [siteSettings, setSiteSettings] = useState<SiteSettingsCMS>(() => getStorage('settings', INITIAL_SITE_SETTINGS));
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() => getStorage('logs', INITIAL_AUDIT_LOGS));
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
 
-  // Initial backend fetch sync
+  // Initial backend fetch sync using strictly public read endpoints
   useEffect(() => {
     async function loadBackendData() {
       try {
         const settingsRes = await getSiteSettingsApi();
-        if (settingsRes?.data) setSiteSettings(settingsRes.data);
-      } catch (err) {
-        console.warn('Backend API site settings load skipped:', err);
+        if (settingsRes?.data) {
+          setSiteSettings((prev) => ({ ...prev, ...settingsRes.data }));
+        }
+      } catch {
+        // fallback to defaults
       }
 
       try {
         const heroRes = await getHeroBannersApi();
-        if (heroRes?.data?.length) setHeroBanners(heroRes.data);
-      } catch (err) {
-        console.warn('Backend API hero banners load skipped:', err);
+        if (Array.isArray(heroRes?.data) && heroRes.data.length > 0) {
+          setHeroBanners(heroRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
         const hpRes = await getHomepageSectionsApi();
-        if (hpRes?.data?.length) setHomepageSections(hpRes.data);
-      } catch (err) {
-        console.warn('Backend API homepage sections load skipped:', err);
+        if (Array.isArray(hpRes?.data) && hpRes.data.length > 0) {
+          setHomepageSections(hpRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
         const navRes = await getNavMenuApi();
-        if (navRes?.data?.length) setNavMenu(navRes.data);
-      } catch (err) {
-        console.warn('Backend API nav menu load skipped:', err);
+        if (Array.isArray(navRes?.data) && navRes.data.length > 0) {
+          setNavMenu(navRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
         const seoRes = await getSEOSettingsApi();
-        if (seoRes?.data?.siteTitle) setSeoSettings(seoRes.data);
-      } catch (err) {
-        console.warn('Backend API SEO load skipped:', err);
+        if (seoRes?.data?.siteTitle) {
+          setSeoSettings((prev) => ({ ...prev, ...seoRes.data }));
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const eventsRes = await getEventsApi({ limit: 100 });
-        if (eventsRes?.data?.length) setEvents(eventsRes.data);
-      } catch (err) {
-        console.warn('Backend API events load skipped:', err);
+        const eventsRes = await getPublicEventsApi();
+        if (Array.isArray(eventsRes?.data) && eventsRes.data.length > 0) {
+          setEvents(eventsRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const mediaRes = await getGalleryApi({ limit: 100 });
-        if (mediaRes?.data?.length) setMedia(mediaRes.data);
-      } catch (err) {
-        console.warn('Backend API gallery load skipped:', err);
+        const mediaRes = await getPublicGalleryApi();
+        if (Array.isArray(mediaRes?.data) && mediaRes.data.length > 0) {
+          const normalizedMedia: MediaLibraryItem[] = mediaRes.data.map((m: any) => ({
+            id: m.id || m._id || `med-${Math.random().toString(36).slice(2)}`,
+            title: m.title || 'FSKAI Gallery Image',
+            type: m.type === 'video' ? 'video' : 'photo',
+            url: m.url || m.imageUrl || '',
+            thumbnailUrl: m.thumbnailUrl || m.imageUrl || m.url || '',
+            category: m.category || 'Dojo Life',
+            uploadedAt: m.uploadedAt || (m.createdAt ? String(m.createdAt).split('T')[0] : ''),
+            size: m.size || 'HD',
+            status: m.status || 'published',
+          }));
+          setMedia(normalizedMedia);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const annRes = await getAnnouncementsApi({ limit: 100 });
-        if (annRes?.data?.length) setAnnouncements(annRes.data);
-      } catch (err) {
-        console.warn('Backend API announcements load skipped:', err);
+        const annRes = await getPublicAnnouncementsApi();
+        if (Array.isArray(annRes?.data) && annRes.data.length > 0) {
+          const normalizedAnn: AnnouncementItem[] = annRes.data.map((a: any) => ({
+            id: a.id || a._id || `ann-${Math.random().toString(36).slice(2)}`,
+            title: a.title || '',
+            content: a.content || a.message || '',
+            category: a.category || 'General',
+            priority: a.priority || 'medium',
+            status: a.status || (a.published === false ? 'draft' : 'published'),
+            publishDate: a.publishDate || (a.createdAt ? String(a.createdAt).split('T')[0] : ''),
+            author: a.author || 'FSKAI Administration',
+          }));
+          setAnnouncements(normalizedAnn);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const progRes = await getProgramsApi();
-        if (progRes?.data?.length) setPrograms(progRes.data);
-      } catch (err) {
-        console.warn('Backend API programs load skipped:', err);
+        const progRes = await getPublicProgramsApi();
+        if (Array.isArray(progRes?.data) && progRes.data.length > 0) {
+          setPrograms(progRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const achRes = await getAchievementsApi();
-        if (achRes?.data?.length) setAchievements(achRes.data);
-      } catch (err) {
-        console.warn('Backend API achievements load skipped:', err);
+        const achRes = await getPublicAchievementsApi();
+        if (Array.isArray(achRes?.data) && achRes.data.length > 0) {
+          setAchievements(achRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const stoRes = await getStoriesApi();
-        if (stoRes?.data?.length) setStories(stoRes.data);
-      } catch (err) {
-        console.warn('Backend API stories load skipped:', err);
+        const stoRes = await getPublicStoriesApi();
+        if (Array.isArray(stoRes?.data) && stoRes.data.length > 0) {
+          setStories(stoRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const insRes = await getInstructorsApi();
-        if (insRes?.data?.length) setInstructors(insRes.data);
-      } catch (err) {
-        console.warn('Backend API instructors load skipped:', err);
+        const insRes = await getPublicInstructorsApi();
+        if (Array.isArray(insRes?.data) && insRes.data.length > 0) {
+          setInstructors(insRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const locRes = await getLocationsApi();
-        if (locRes?.data?.length) setLocations(locRes.data);
-      } catch (err) {
-        console.warn('Backend API locations load skipped:', err);
+        const locRes = await getPublicLocationsApi();
+        if (Array.isArray(locRes?.data) && locRes.data.length > 0) {
+          setLocations(locRes.data);
+        }
+      } catch {
+        // fallback
       }
 
       try {
-        const faqRes = await getFaqsApi();
-        if (faqRes?.data?.length) setFaqs(faqRes.data);
-      } catch (err) {
-        console.warn('Backend API FAQs load skipped:', err);
+        const faqRes = await getPublicFaqsApi();
+        if (Array.isArray(faqRes?.data) && faqRes.data.length > 0) {
+          setFaqs(faqRes.data);
+        }
+      } catch {
+        // fallback
       }
     }
 
     loadBackendData();
   }, []);
 
-  // Sync to local storage
+  // Sync public content cache to local storage (never audit logs or auth data)
   useEffect(() => setStorage('announcements', announcements), [announcements]);
   useEffect(() => setStorage('events', events), [events]);
   useEffect(() => setStorage('media', media), [media]);
@@ -331,12 +389,11 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => setStorage('nav_menu', navMenu), [navMenu]);
   useEffect(() => setStorage('seo', seoSettings), [seoSettings]);
   useEffect(() => setStorage('settings', siteSettings), [siteSettings]);
-  useEffect(() => setStorage('logs', auditLogs), [auditLogs]);
 
   const addAuditLog = (action: AuditLogItem['action'], module: string, targetTitle: string) => {
     const newLog: AuditLogItem = {
       id: `log-${Date.now()}`,
-      userName: 'Hanshi Sunil Gavaskar',
+      userName: 'Administrator',
       userRole: 'Super Admin',
       action,
       module,
@@ -348,16 +405,20 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Announcements
   const addAnnouncement = async (item: Omit<AnnouncementItem, 'id' | 'publishDate'>) => {
+    const tempId = `ann-${Date.now()}`;
     const newItem: AnnouncementItem = {
       ...item,
-      id: `ann-${Date.now()}`,
+      id: tempId,
       publishDate: new Date().toISOString().split('T')[0],
     };
     setAnnouncements((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Announcements', newItem.title);
 
     try {
-      await createAnnouncementApi(item);
+      const res = await createAnnouncementApi({ ...item, message: item.content });
+      if (res?.data?.id) {
+        setAnnouncements((prev) => prev.map((a) => (a.id === tempId ? { ...a, id: res.data.id } : a)));
+      }
     } catch (e) {
       console.warn('Failed to post announcement to REST API:', e);
     }
@@ -370,7 +431,7 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     addAuditLog('UPDATE', 'Announcements', item.title || id);
 
     try {
-      await updateAnnouncementApi(id, item);
+      await updateAnnouncementApi(id, { ...item, ...(item.content ? { message: item.content } : {}) });
     } catch (e) {
       console.warn('Failed to update announcement in REST API:', e);
     }
@@ -398,22 +459,26 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAnnouncements((prev) =>
       prev.map((a) => (ids.includes(a.id) ? { ...a, status } : a))
     );
-    ids.forEach((id) => updateAnnouncementApi(id, { status }).catch(() => {}));
+    ids.forEach((id) => updateAnnouncementApi(id, { status, published: status === 'published' }).catch(() => {}));
     addAuditLog(status === 'published' ? 'PUBLISH' : 'UNPUBLISH', 'Announcements', `${ids.length} Announcement Items`);
   };
 
   // Events
   const addEvent = async (item: Omit<AdminEventItem, 'id' | 'registeredCount'>) => {
+    const tempId = `evt-${Date.now()}`;
     const newItem: AdminEventItem = {
       ...item,
-      id: `evt-${Date.now()}`,
+      id: tempId,
       registeredCount: 0,
     };
     setEvents((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Events', newItem.title);
 
     try {
-      await createEventApi(item);
+      const res = await createEventApi(item);
+      if (res?.data?.id) {
+        setEvents((prev) => prev.map((e) => (e.id === tempId ? { ...e, id: res.data.id } : e)));
+      }
     } catch (e) {
       console.warn('Failed to post event to REST API:', e);
     }
@@ -456,21 +521,27 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Media
   const addMedia = async (item: Omit<MediaLibraryItem, 'id' | 'uploadedAt'>) => {
+    const tempId = `med-${Date.now()}`;
     const newItem: MediaLibraryItem = {
       ...item,
-      id: `med-${Date.now()}`,
+      id: tempId,
       uploadedAt: new Date().toISOString().split('T')[0],
     };
     setMedia((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Media Library', newItem.title);
 
     try {
-      await createGalleryItemApi({
+      const res = await createGalleryItemApi({
         title: item.title,
         category: item.category,
+        imageUrl: item.url,
         url: item.url,
         type: item.type === 'video' ? 'video' : 'photo',
+        status: item.status || 'published',
       });
+      if (res?.data?.id) {
+        setMedia((prev) => prev.map((m) => (m.id === tempId ? { ...m, id: res.data.id } : m)));
+      }
     } catch (e) {
       console.warn('Failed to save gallery item to REST API:', e);
     }
@@ -496,10 +567,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Programs
   const addProgram = async (item: Omit<ProgramCMSItem, 'id'>) => {
-    const newItem: ProgramCMSItem = { ...item, id: `prog-${Date.now()}` };
+    const tempId = `prog-${Date.now()}`;
+    const newItem: ProgramCMSItem = { ...item, id: tempId };
     setPrograms((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Programs', newItem.title);
-    try { await createProgramApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createProgramApi(item);
+      if (res?.data?.id) {
+        setPrograms((prev) => prev.map((p) => (p.id === tempId ? { ...p, id: res.data.id } : p)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateProgram = async (id: string, item: Partial<ProgramCMSItem>) => {
@@ -517,10 +594,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Achievements
   const addAchievement = async (item: Omit<AchievementCMSItem, 'id'>) => {
-    const newItem: AchievementCMSItem = { ...item, id: `ach-${Date.now()}` };
+    const tempId = `ach-${Date.now()}`;
+    const newItem: AchievementCMSItem = { ...item, id: tempId };
     setAchievements((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Achievements', newItem.title);
-    try { await createAchievementApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createAchievementApi(item);
+      if (res?.data?.id) {
+        setAchievements((prev) => prev.map((a) => (a.id === tempId ? { ...a, id: res.data.id } : a)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateAchievement = async (id: string, item: Partial<AchievementCMSItem>) => {
@@ -538,10 +621,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Stories
   const addStory = async (item: Omit<StoryCMSItem, 'id'>) => {
-    const newItem: StoryCMSItem = { ...item, id: `sto-${Date.now()}` };
+    const tempId = `sto-${Date.now()}`;
+    const newItem: StoryCMSItem = { ...item, id: tempId };
     setStories((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Student Stories', newItem.name);
-    try { await createStoryApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createStoryApi(item);
+      if (res?.data?.id) {
+        setStories((prev) => prev.map((s) => (s.id === tempId ? { ...s, id: res.data.id } : s)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateStory = async (id: string, item: Partial<StoryCMSItem>) => {
@@ -559,10 +648,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Instructors
   const addInstructor = async (item: Omit<InstructorCMSItem, 'id'>) => {
-    const newItem: InstructorCMSItem = { ...item, id: `ins-${Date.now()}` };
+    const tempId = `ins-${Date.now()}`;
+    const newItem: InstructorCMSItem = { ...item, id: tempId };
     setInstructors((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Instructors', newItem.name);
-    try { await createInstructorApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createInstructorApi(item);
+      if (res?.data?.id) {
+        setInstructors((prev) => prev.map((i) => (i.id === tempId ? { ...i, id: res.data.id } : i)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateInstructor = async (id: string, item: Partial<InstructorCMSItem>) => {
@@ -580,10 +675,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Locations
   const addLocation = async (item: Omit<LocationCMSItem, 'id'>) => {
-    const newItem: LocationCMSItem = { ...item, id: `loc-${Date.now()}` };
+    const tempId = `loc-${Date.now()}`;
+    const newItem: LocationCMSItem = { ...item, id: tempId };
     setLocations((prev) => [newItem, ...prev]);
     addAuditLog('CREATE', 'Locations', newItem.name);
-    try { await createLocationApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createLocationApi(item);
+      if (res?.data?.id) {
+        setLocations((prev) => prev.map((l) => (l.id === tempId ? { ...l, id: res.data.id } : l)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateLocation = async (id: string, item: Partial<LocationCMSItem>) => {
@@ -601,10 +702,16 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // FAQs
   const addFAQ = async (item: Omit<FAQCMSItem, 'id'>) => {
-    const newItem: FAQCMSItem = { ...item, id: `faq-${Date.now()}` };
+    const tempId = `faq-${Date.now()}`;
+    const newItem: FAQCMSItem = { ...item, id: tempId };
     setFaqs((prev) => [...prev, newItem]);
     addAuditLog('CREATE', 'FAQs', newItem.question);
-    try { await createFaqApi(item); } catch (e) { console.warn('API error:', e); }
+    try {
+      const res = await createFaqApi(item);
+      if (res?.data?.id) {
+        setFaqs((prev) => prev.map((f) => (f.id === tempId ? { ...f, id: res.data.id } : f)));
+      }
+    } catch (e) { console.warn('API error:', e); }
   };
 
   const updateFAQ = async (id: string, item: Partial<FAQCMSItem>) => {
@@ -669,13 +776,11 @@ export const AdminCMSProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setNavMenu(INITIAL_NAV_MENU);
     setSeoSettings(INITIAL_SEO_SETTINGS);
     setSiteSettings(INITIAL_SITE_SETTINGS);
-    setAuditLogs(INITIAL_AUDIT_LOGS);
+    setAuditLogs([]);
 
     Object.keys(localStorage)
       .filter((k) => k.startsWith(CMS_STORAGE_KEY_PREFIX))
       .forEach((k) => localStorage.removeItem(k));
-
-    addAuditLog('UPDATE', 'System', 'Reset all CMS data to default');
   };
 
   return (

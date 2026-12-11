@@ -17,8 +17,11 @@ import {
   CalendarEvent,
   EventHighlightItem,
 } from '../constants/events';
+import { useAdminCMS } from '../contexts/AdminCMSContext';
 
 export const EventsPage: React.FC = () => {
+  const { events: cmsEvents } = useAdminCMS();
+
   // State for Sticky Filter
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
@@ -49,9 +52,68 @@ export const EventsPage: React.FC = () => {
     setSortBy('DATE_ASC');
   };
 
+  // Combine CMS events with default showcase events (deduplicating by title)
+  const combinedEvents = useMemo<UpcomingEvent[]>(() => {
+    const mapCategory = (cat?: string): UpcomingEvent['category'] => {
+      const lower = (cat || '').toLowerCase();
+      if (lower.includes('seminar') || lower.includes('master')) return 'Seminars';
+      if (lower.includes('camp')) return 'Training Camps';
+      if (lower.includes('belt') || lower.includes('grad')) return 'Black Belt Gradings';
+      if (lower.includes('workshop') || lower.includes('clinic') || lower.includes('instructor')) {
+        return 'Instructor Programs';
+      }
+      if (lower.includes('community')) return 'Community Events';
+      return 'Competitions';
+    };
+
+    const mappedCms: UpcomingEvent[] = cmsEvents
+      .filter((e) => e.status !== 'draft' && e.status !== 'archived')
+      .map((e) => {
+        const parsedDate = new Date(e.date);
+        const isValid = !isNaN(parsedDate.getTime());
+        const year = isValid ? parsedDate.getFullYear() : 2026;
+        const month = isValid
+          ? parsedDate.toLocaleDateString('en-US', { month: 'long' })
+          : 'Upcoming';
+        const formattedDate = isValid
+          ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : e.date;
+        const city = e.location?.includes(',') ? e.location.split(',').slice(-1)[0].trim() : e.location || 'India';
+        const spotsLeft = Math.max(5, (e.capacity || 200) - (e.registeredCount || 0));
+
+        return {
+          id: e.id,
+          title: e.title,
+          category: mapCategory(e.category),
+          level: 'National',
+          date: formattedDate,
+          year,
+          month,
+          location: e.location || 'FSKAI Central Honbu Dojo',
+          city,
+          registrationStatus: spotsLeft < 20 ? 'FILLING FAST' : 'OPEN',
+          spotsLeft,
+          countdownTarget: isValid ? parsedDate.toISOString() : '2026-12-01T09:00:00Z',
+          image:
+            e.image ||
+            'https://images.unsplash.com/photo-1555597673-b21d5c935865?auto=format&fit=crop&q=80&w=1000',
+          description: e.description || '',
+          isFeatured: Boolean(e.featured),
+          chiefInstructor: 'Sensei Sunil Gavaskar (8th Dan)',
+          fee: e.fee || 'Standard Entry Fee',
+        };
+      });
+
+    const cmsTitles = new Set(mappedCms.map((e) => e.title.trim().toLowerCase()));
+    const fallbackDefaults = UPCOMING_EVENTS.filter(
+      (evt) => !cmsTitles.has(evt.title.trim().toLowerCase())
+    );
+    return [...mappedCms, ...fallbackDefaults];
+  }, [cmsEvents]);
+
   // Filtered & Sorted Events Calculation
   const filteredEvents = useMemo(() => {
-    return UPCOMING_EVENTS.filter((evt) => {
+    return combinedEvents.filter((evt) => {
       // Search Filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -96,7 +158,7 @@ export const EventsPage: React.FC = () => {
       }
       return 0;
     });
-  }, [searchQuery, selectedYear, selectedCategory, selectedLocation, sortBy]);
+  }, [combinedEvents, searchQuery, selectedYear, selectedCategory, selectedLocation, sortBy]);
 
   // Handlers for trigger registration modal from various sub-components
   const handleOpenRegistration = (evt: UpcomingEvent) => {

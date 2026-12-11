@@ -1,67 +1,67 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AdminUser, AdminRole } from '../types/admin';
-import { loginAdminApi, updateAdminProfileApi, removeAuthToken, setAuthToken, getAuthToken, getAdminMeApi } from '../services/api';
+import {
+  loginAdminApi,
+  logoutAdminApi,
+  setupInitialAdminApi,
+  updateAdminProfileApi,
+  removeAuthToken,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from '../services/api';
 
 interface AdminAuthContextType {
   user: AdminUser | null;
   isAuthenticated: boolean;
   login: (
     email: string,
-    password?: string,
-    role?: AdminRole
+    password?: string
   ) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
-  switchRole: (newRole: AdminRole) => void;
-  updateProfile: (updatedFields: Partial<AdminUser> & { password?: string }) => Promise<{ success: boolean; error?: string }>;
+  setupInitialAdmin: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  updateProfile: (
+    updatedFields: Partial<AdminUser> & { password?: string }
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
-const AUTH_STORAGE_KEY = 'fskai_admin_user_session';
+const normalizeUser = (raw: any, fallbackEmail: string): AdminUser => ({
+  id: raw?.id || '',
+  name: raw?.name || 'Administrator',
+  email: raw?.email || fallbackEmail,
+  role: (raw?.role as AdminRole) || 'Content Editor',
+  avatar:
+    raw?.avatar ||
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
+  dojoBranch: raw?.dojoBranch || 'Central Honbu Dojo, Chennai',
+  phone: raw?.phone || '',
+  designation: raw?.designation || 'Administrator',
+  bio: raw?.bio || '',
+  status: raw?.status || 'active',
+  lastLogin: new Date().toISOString(),
+  createdAt: raw?.createdAt || new Date().toISOString(),
+});
 
 export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AdminUser | null>(() => {
-    try {
-      const token = getAuthToken();
-      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (token && saved) {
-        return JSON.parse(saved);
-      }
-    } catch {
-      //
-    }
-    return null;
-  });
+  const [user, setUser] = useState<AdminUser | null>(null);
 
-  // Verify and refresh user info on mount if token exists
   useEffect(() => {
-    const token = getAuthToken();
-    if (token && !user) {
-      getAdminMeApi()
-        .then((res) => {
-          if (res?.success && res?.user) {
-            setUser(res.user);
-          }
-        })
-        .catch(() => {
-          // Keep existing or clean up
-        });
-    }
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
   }, []);
-
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      removeAuthToken();
-    }
-  }, [user]);
 
   const login = async (
     email: string,
-    password?: string,
-    role: AdminRole = 'Super Admin'
+    password?: string
   ): Promise<{ success: boolean; error?: string }> => {
     if (!email || !email.trim()) {
       return { success: false, error: 'Email is required' };
@@ -71,33 +71,15 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     try {
-      const res = await loginAdminApi(email, password);
-      if (res && res.success) {
-        const loggedInUser: AdminUser = {
-          id: res.user?.id || 'usr-1',
-          name: res.user?.name || 'Hanshi Sunil Gavaskar',
-          email: res.user?.email || email,
-          role: role || (res.user?.role as AdminRole) || 'Super Admin',
-          avatar:
-            res.user?.avatar ||
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
-          dojoBranch: res.user?.dojoBranch || 'Central Honbu Dojo, Chennai',
-          phone: res.user?.phone || '+91 98400 12345',
-          designation: res.user?.designation || 'Chief Administrator',
-          bio: res.user?.bio || '',
-          status: res.user?.status || 'active',
-          lastLogin: new Date().toISOString(),
-          createdAt: res.user?.createdAt || new Date().toISOString(),
-        };
+      const res = await loginAdminApi(email.trim(), password);
+      if (res && res.success && res.user) {
         if (res.token) {
           setAuthToken(res.token);
         }
-        setUser(loggedInUser);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedInUser));
+        setUser(normalizeUser(res.user, email.trim()));
         return { success: true };
-      } else {
-        return { success: false, error: res.error || 'Invalid credentials' };
       }
+      return { success: false, error: res?.error || 'Invalid credentials' };
     } catch (err: any) {
       return {
         success: false,
@@ -106,17 +88,33 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    removeAuthToken();
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+  const setupInitialAdmin = async (
+    name: string,
+    email: string,
+    password: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await setupInitialAdminApi({ name: name.trim(), email: email.trim(), password });
+      if (res && res.success && res.user) {
+        if (res.token) {
+          setAuthToken(res.token);
+        }
+        setUser(normalizeUser(res.user, email.trim()));
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Initial setup failed' };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.message || 'Failed to complete initial administrator setup.',
+      };
+    }
   };
 
-  const switchRole = (newRole: AdminRole) => {
-    if (user) {
-      const updated = { ...user, role: newRole };
-      setUser(updated);
-    }
+  const logout = async () => {
+    await logoutAdminApi();
+    removeAuthToken();
+    setUser(null);
   };
 
   const updateProfile = async (
@@ -125,15 +123,13 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       const res = await updateAdminProfileApi(updatedFields);
       if (res && res.success && res.user) {
-        const newUserState: AdminUser = {
-          ...user,
+        setUser((prev) => ({
+          ...(prev || normalizeUser(res.user, res.user.email || '')),
           ...res.user,
-        };
-        setUser(newUserState);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUserState));
+        }));
         return { success: true };
       }
-      return { success: false, error: res.error || 'Failed to update profile' };
+      return { success: false, error: res?.error || 'Failed to update profile' };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to save profile changes' };
     }
@@ -145,8 +141,8 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         user,
         isAuthenticated: !!user,
         login,
+        setupInitialAdmin,
         logout,
-        switchRole,
         updateProfile,
       }}
     >

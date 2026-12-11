@@ -57,6 +57,7 @@ export interface MediaLibraryItem {
   dimensions: string;
   uploadedAt: string;
   tags: string[];
+  status?: ContentStatus;
 }
 
 export interface ProgramCMSItem {

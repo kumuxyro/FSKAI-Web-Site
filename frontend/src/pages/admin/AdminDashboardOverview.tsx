@@ -71,12 +71,14 @@ export const AdminDashboardOverview: React.FC = () => {
   };
 
   const stats = statsData?.stats || {
+    admissions: { total: 0, new: 0, approved: 0 },
     members: { total: 0, pending: 0, approved: 0 },
     events: { total: 0, upcoming: 0 },
     gallery: { total: 0 },
     announcements: { total: 0, published: 0 },
     contacts: { total: 0, new: 0 },
   };
+  const admissionsStats = stats.admissions || { total: 0, new: 0, approved: 0 };
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -92,16 +94,16 @@ export const AdminDashboardOverview: React.FC = () => {
             Oss, {user?.name || 'Hanshi'}!
           </h1>
           <p className="text-sm text-zinc-400 max-w-xl">
-            Welcome to the Funakoshi Shotokan Karate Association International Control Panel. Manage membership applications, tournaments, media items, and announcements.
+            Welcome to the Funakoshi Shotokan Karate Association International Control Panel. Manage admission applications, tournaments, media items, and announcements.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 relative z-10">
           <Link
-            to="/admin/members"
+            to="/admin/admissions"
             className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#E50914] hover:bg-red-500 text-white shadow-lg shadow-red-600/30 flex items-center gap-2 transition-all"
           >
-            <UserCheck className="w-4 h-4" /> Review Applications
+            <UserCheck className="w-4 h-4" /> Admission Applications ({admissionsStats.new} New)
           </Link>
           <Link
             to="/admin/events"
@@ -115,9 +117,9 @@ export const AdminDashboardOverview: React.FC = () => {
       {/* Analytics Metric Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <StatCard
-          title="Pending Applications"
-          value={stats.members.pending}
-          change={`${stats.members.total} Total Members`}
+          title="New Admission Apps"
+          value={admissionsStats.new}
+          change={`${admissionsStats.total} Total Admissions`}
           isPositive={true}
           icon={Users}
           badge="Action Needed"

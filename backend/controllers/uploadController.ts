@@ -3,7 +3,16 @@ import fs from 'fs/promises';
 import existsSync from 'fs';
 import path from 'path';
 
-const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads');
+const UPLOADS_DIR = path.resolve(process.cwd(), 'public', 'uploads');
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const ALLOWED_IMAGE_MIMES: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
 
 async function ensureUploadsDir() {
   if (!existsSync.existsSync(UPLOADS_DIR)) {
@@ -17,44 +26,61 @@ export const uploadImage = async (req: Request, res: Response) => {
 
     const { filename, fileData } = req.body;
 
-    if (!fileData) {
+    if (typeof fileData !== 'string' || !fileData) {
       return res.status(400).json({
         success: false,
         error: 'No image data provided. Expected base64 image data in fileData parameter.',
       });
     }
 
-    // Extract base64 format
-    const matches = fileData.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-    let buffer: Buffer;
-    let ext = '.png';
-
-    if (matches && matches.length === 3) {
-      const mime = matches[1];
-      if (mime.includes('jpeg') || mime.includes('jpg')) ext = '.jpg';
-      else if (mime.includes('webp')) ext = '.webp';
-      else if (mime.includes('gif')) ext = '.gif';
-      else ext = '.png';
-
-      buffer = Buffer.from(matches[2], 'base64');
-    } else {
-      // Direct raw base64
-      buffer = Buffer.from(fileData, 'base64');
+    const matches = fileData.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid image format. Only PNG, JPEG, WebP, and GIF images are allowed.',
+      });
     }
 
-    const sanitizedName = filename
-      ? filename.replace(/[^a-zA-Z0-9_-]/g, '_')
-      : 'img';
-    const uniqueFilename = `${sanitizedName}_${Date.now()}${ext}`;
-    const targetPath = path.join(UPLOADS_DIR, uniqueFilename);
+    const mime = matches[1].toLowerCase();
+    const ext = ALLOWED_IMAGE_MIMES[mime];
+    if (!ext) {
+      return res.status(400).json({
+        success: false,
+        error: 'Unsupported image type. Allowed formats: PNG, JPEG, WebP, GIF.',
+      });
+    }
 
-    await fs.writeFile(targetPath, buffer);
+    const buffer = Buffer.from(matches[2], 'base64');
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      return res.status(400).json({
+        success: false,
+        error: 'Image file size must be between 1 byte and 10 MB.',
+      });
+    }
+
+    const baseName =
+      typeof filename === 'string' && filename.trim()
+        ? path.basename(filename).replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)
+        : 'img';
+
+    const uniqueFilename = `${baseName || 'img'}_${Date.now()}${ext}`;
+    const resolvedTarget = path.resolve(UPLOADS_DIR, uniqueFilename);
+
+    // Strict directory boundary verification
+    if (!resolvedTarget.startsWith(UPLOADS_DIR + path.sep)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid upload path.',
+      });
+    }
+
+    await fs.writeFile(resolvedTarget, buffer);
 
     const publicUrl = `/uploads/${uniqueFilename}`;
 
     return res.status(200).json({
       success: true,
-      message: 'Image uploaded and stored locally successfully.',
+      message: 'Image uploaded successfully.',
       url: publicUrl,
       filename: uniqueFilename,
     });

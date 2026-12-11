@@ -155,15 +155,9 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Copyright & Admin Link */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#737373] gap-4">
-          <p className="text-center sm:text-left">{siteSettings.copyrightText || `© ${currentYear} ${siteSettings.associationName || ACADEMY_INFO.fullName}. All Rights Reserved.`}</p>
-          <Link
-            to="/admin/dashboard"
-            className="px-2.5 py-1.5 bg-[#141416] hover:bg-[#E50914] text-zinc-400 hover:text-white rounded border border-white/10 text-[10px] font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]"
-          >
-            Admin CMS Portal
-          </Link>
+        {/* Bottom Copyright */}
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-center text-[11px] text-[#737373] gap-4">
+          <p className="text-center">{siteSettings.copyrightText || `© ${currentYear} ${siteSettings.associationName || ACADEMY_INFO.fullName}. All Rights Reserved.`}</p>
         </div>
 
         {/* Global Signature Footer */}

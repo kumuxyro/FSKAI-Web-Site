@@ -12,8 +12,10 @@ import { MediaCTA } from '../components/media/MediaCTA';
 import { MediaLightbox } from '../components/media/MediaLightbox';
 import { VideoModal } from '../components/media/VideoModal';
 import { ACADEMY_INFO } from '../constants/academy';
+import { useAdminCMS } from '../contexts/AdminCMSContext';
 
 export const GalleryPage: React.FC = () => {
+  const { media: cmsMedia } = useAdminCMS();
   const [activeCategory, setActiveCategory] = useState<MediaCategory>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -188,9 +190,27 @@ export const GalleryPage: React.FC = () => {
     },
   ];
 
+  const combinedPhotos = useMemo<PhotoMediaItem[]>(() => {
+    const aspects: PhotoMediaItem['aspect'][] = ['wide', 'tall', 'square'];
+    const cmsPhotoItems: PhotoMediaItem[] = cmsMedia
+      .filter((m) => m.status !== 'draft' && m.status !== 'archived' && m.type !== 'video' && m.url)
+      .map((m, idx) => ({
+        id: m.id,
+        title: m.title,
+        category: (m.category || 'EVENTS').toUpperCase(),
+        event: m.category || 'FSKAI Official Gallery',
+        date: m.uploadedAt || '2026',
+        image: m.url,
+        aspect: aspects[idx % aspects.length],
+        location: 'FSKAI Dojo',
+      }));
+    const cmsTitles = new Set(cmsPhotoItems.map((p) => p.title.trim().toLowerCase()));
+    return [...cmsPhotoItems, ...allPhotos.filter((p) => !cmsTitles.has(p.title.trim().toLowerCase()))];
+  }, [cmsMedia]);
+
   // Filtering Logic
   const filteredPhotos = useMemo(() => {
-    return allPhotos.filter((item) => {
+    return combinedPhotos.filter((item) => {
       const categoryMatch =
         activeCategory === 'ALL' ||
         activeCategory === 'PHOTOS' ||
@@ -205,7 +225,7 @@ export const GalleryPage: React.FC = () => {
 
       return categoryMatch && searchMatch;
     });
-  }, [activeCategory, searchTerm]);
+  }, [combinedPhotos, activeCategory, searchTerm]);
 
   const filteredVideos = useMemo(() => {
     return allVideos.filter((item) => {

@@ -34,6 +34,7 @@ import { AdminNavigationPage } from '../pages/admin/AdminNavigationPage';
 import { AdminSEOPage } from '../pages/admin/AdminSEOPage';
 import { AdminRolesPage } from '../pages/admin/AdminRolesPage';
 import { AdminMembersPage } from '../pages/admin/AdminMembersPage';
+import { AdminAdmissionsPage } from '../pages/admin/AdminAdmissionsPage';
 import { AdminContactsPage } from '../pages/admin/AdminContactsPage';
 import { AdminActivityLogsPage } from '../pages/admin/AdminActivityLogsPage';
 
@@ -71,6 +72,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboardOverview />} />
+        <Route path="admissions" element={<AdminAdmissionsPage />} />
         <Route path="members" element={<AdminMembersPage />} />
         <Route path="contacts" element={<AdminContactsPage />} />
         <Route path="announcements" element={<AdminAnnouncementsPage />} />
@@ -88,6 +90,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="seo" element={<AdminSEOPage />} />
         <Route path="roles" element={<AdminRolesPage />} />
         <Route path="logs" element={<AdminActivityLogsPage />} />
+        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Route>
     </Routes>
   );
