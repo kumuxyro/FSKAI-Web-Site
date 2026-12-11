@@ -106,13 +106,14 @@ export const AdminLoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off" noValidate>
           <div className="space-y-1.5">
-            <label htmlFor="admin-email" className="block text-xs font-semibold text-zinc-300">
+            <label htmlFor="admin-login-email" className="block text-xs font-semibold text-zinc-300">
               Administrator Email
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
-                id="admin-email"
+                id="admin-login-email"
+                name="admin_login_email"
                 type="email"
                 value={email}
                 disabled={loading}
@@ -121,20 +122,24 @@ export const AdminLoginPage: React.FC = () => {
                   setError(null);
                 }}
                 placeholder="Enter administrator email"
-                autoComplete="username"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="w-full pl-9 pr-4 py-2.5 bg-[#141416] border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#E50914] transition-colors disabled:opacity-60"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="admin-password" className="block text-xs font-semibold text-zinc-300">
+            <label htmlFor="admin-login-password" className="block text-xs font-semibold text-zinc-300">
               Password
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
-                id="admin-password"
+                id="admin-login-password"
+                name="admin_login_password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 disabled={loading}
@@ -143,7 +148,7 @@ export const AdminLoginPage: React.FC = () => {
                   setError(null);
                 }}
                 placeholder="Enter password"
-                autoComplete="current-password"
+                autoComplete="new-password"
                 className="w-full pl-9 pr-10 py-2.5 bg-[#141416] border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#E50914] transition-colors disabled:opacity-60"
               />
               <button

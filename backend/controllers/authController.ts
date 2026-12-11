@@ -28,6 +28,8 @@ interface StoredLocalAdmin {
   designation: string;
   bio: string;
   status: string;
+  provisionedFromEnv?: boolean;
+  recoveryTokenApplied?: string;
   lastLogin: string;
   createdAt: string;
 }
@@ -101,20 +103,28 @@ function signAdminToken(user: ReturnType<typeof sanitizeAdminUser>): string {
 
 export type SuperAdminProvisionResult =
   | { status: 'created'; email: string }
+  | { status: 'migrated'; previousEmail: string; email: string }
+  | { status: 'recovered'; email: string }
   | { status: 'existing'; email: string }
-  | { status: 'conflict'; existingEmail: string; configuredEmail: string }
   | { status: 'unconfigured' };
 
 /**
- * Idempotent, single-Super-Admin provisioning from server-side environment variables
- * (ADMIN_EMAIL and ADMIN_PASSWORD).
- * - Never overwrites an existing administrator password on redeployment.
- * - Never creates duplicate Super Admin accounts.
- * - Reports conflicts clearly if a different Super Admin already exists.
+ * Idempotent, single-Super-Admin provisioning using server-side environment variables
+ * (ADMIN_EMAIL and ADMIN_PASSWORD) as the production source of truth.
+ * - Creates the single SUPER_ADMIN if none exists (lowercase email, bcrypt cost-12 hash).
+ * - If an outdated Super Admin email exists (different from configured ADMIN_EMAIL),
+ *   migrates that single Super Admin record in-place without creating duplicates or
+ *   deleting any CMS data.
+ * - If a legacy record for ADMIN_EMAIL exists without provisionedFromEnv=true, reconciles
+ *   the bcrypt hash once so initial login succeeds.
+ * - On all subsequent redeployments, preserves the existing account and password untouched
+ *   unless a new one-time ADMIN_RECOVERY_TOKEN (or ADMIN_FORCE_RECOVERY=true) is explicitly set.
  */
 export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionResult> {
   const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const envPassword = process.env.ADMIN_PASSWORD?.trim();
+  const recoveryToken = process.env.ADMIN_RECOVERY_TOKEN?.trim() || '';
+  const forceRecovery = process.env.ADMIN_FORCE_RECOVERY === 'true';
 
   if (!envEmail || !envPassword) {
     console.warn(
@@ -124,32 +134,81 @@ export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionRe
   }
 
   if (isMongoConnected()) {
-    // 1. Check if configured Super Admin already exists (preserve existing password hash)
+    // 1. Check if the configured ADMIN_EMAIL already exists
     const existingByEmail = await Admin.findOne({ email: envEmail });
     if (existingByEmail) {
+      let dirty = false;
+      let recovered = false;
+
       if (existingByEmail.role !== 'SUPER_ADMIN') {
         existingByEmail.role = 'SUPER_ADMIN';
-        await existingByEmail.save();
+        dirty = true;
       }
+
+      if (existingByEmail.status !== 'active') {
+        existingByEmail.status = 'active';
+        dirty = true;
+      }
+
+      const shouldRunOneTimeRecovery =
+        forceRecovery ||
+        (Boolean(recoveryToken) && existingByEmail.recoveryTokenApplied !== recoveryToken);
+
+      if (shouldRunOneTimeRecovery) {
+        existingByEmail.password = envPassword;
+        existingByEmail.provisionedFromEnv = true;
+        if (recoveryToken) {
+          existingByEmail.recoveryTokenApplied = recoveryToken;
+        }
+        dirty = true;
+        recovered = true;
+      } else if (!existingByEmail.provisionedFromEnv) {
+        // One-time reconciliation for legacy pre-provisioning DB records
+        const matchesEnv =
+          typeof existingByEmail.password === 'string' && existingByEmail.password.length > 0
+            ? await existingByEmail.comparePassword(envPassword)
+            : false;
+        if (!matchesEnv) {
+          existingByEmail.password = envPassword;
+          recovered = true;
+        }
+        existingByEmail.provisionedFromEnv = true;
+        dirty = true;
+      }
+
+      if (dirty) {
+        await existingByEmail.save();
+        if (recovered) {
+          console.log(`[FSKAI Auth] Reconciled permanent Super Admin credentials for ${envEmail}`);
+          return { status: 'recovered', email: envEmail };
+        }
+      }
+
       return { status: 'existing', email: existingByEmail.email };
     }
 
-    // 2. Check if another Super Admin already exists (prevent silent duplicates)
+    // 2. Check if a legacy Super Admin exists under an outdated email — migrate in-place (no duplicates)
     const existingSuper = await Admin.findOne({
       role: { $in: ['SUPER_ADMIN', 'Super Admin'] },
     });
     if (existingSuper) {
-      console.error(
-        `[FSKAI Auth Conflict] Existing Super Admin (${existingSuper.email}) differs from configured ADMIN_EMAIL (${envEmail}). Preserving existing account; no duplicate created.`
+      const previousEmail = existingSuper.email;
+      existingSuper.email = envEmail;
+      existingSuper.role = 'SUPER_ADMIN';
+      existingSuper.status = 'active';
+      existingSuper.password = envPassword;
+      existingSuper.provisionedFromEnv = true;
+      if (recoveryToken) {
+        existingSuper.recoveryTokenApplied = recoveryToken;
+      }
+      await existingSuper.save();
+      console.log(
+        `[FSKAI Auth] Migrated designated Super Admin in-place from ${previousEmail} to ${envEmail}`
       );
-      return {
-        status: 'conflict',
-        existingEmail: existingSuper.email,
-        configuredEmail: envEmail,
-      };
+      return { status: 'migrated', previousEmail, email: envEmail };
     }
 
-    // 3. Provision single designated Super Admin (password hashed via bcrypt in pre-save hook)
+    // 3. Provision single designated Super Admin (password hashed via bcrypt cost 12 in pre-save hook)
     try {
       await Admin.create({
         email: envEmail,
@@ -160,6 +219,8 @@ export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionRe
         dojoBranch: 'Central Honbu Dojo, Chennai',
         designation: 'Chief Administrator',
         status: 'active',
+        provisionedFromEnv: true,
+        recoveryTokenApplied: recoveryToken,
       });
       console.log(`[FSKAI Auth] Permanent Super Admin provisioned in MongoDB for ${envEmail}`);
       return { status: 'created', email: envEmail };
@@ -176,23 +237,68 @@ export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionRe
   const admins = await readLocalAdmins();
   const existingLocal = admins.find((a) => a.email.toLowerCase() === envEmail);
   if (existingLocal) {
+    let dirty = false;
+    let recovered = false;
+
     if (existingLocal.role !== 'SUPER_ADMIN') {
       existingLocal.role = 'SUPER_ADMIN';
+      dirty = true;
+    }
+    if (existingLocal.status !== 'active') {
+      existingLocal.status = 'active';
+      dirty = true;
+    }
+
+    const shouldRunOneTimeRecovery =
+      forceRecovery ||
+      (Boolean(recoveryToken) && existingLocal.recoveryTokenApplied !== recoveryToken);
+
+    if (shouldRunOneTimeRecovery) {
+      const salt = await bcrypt.genSalt(12);
+      existingLocal.passwordHash = await bcrypt.hash(envPassword, salt);
+      existingLocal.provisionedFromEnv = true;
+      if (recoveryToken) {
+        existingLocal.recoveryTokenApplied = recoveryToken;
+      }
+      dirty = true;
+      recovered = true;
+    } else if (!existingLocal.provisionedFromEnv) {
+      const matchesEnv =
+        typeof existingLocal.passwordHash === 'string' && existingLocal.passwordHash.length > 0
+          ? await bcrypt.compare(envPassword, existingLocal.passwordHash)
+          : false;
+      if (!matchesEnv) {
+        const salt = await bcrypt.genSalt(12);
+        existingLocal.passwordHash = await bcrypt.hash(envPassword, salt);
+        recovered = true;
+      }
+      existingLocal.provisionedFromEnv = true;
+      dirty = true;
+    }
+
+    if (dirty) {
       await writeLocalAdmins(admins);
+      if (recovered) {
+        return { status: 'recovered', email: existingLocal.email };
+      }
     }
     return { status: 'existing', email: existingLocal.email };
   }
 
   const existingLocalSuper = admins.find((a) => isSuperAdminRole(a.role));
   if (existingLocalSuper) {
-    console.error(
-      `[FSKAI Auth Conflict] Existing local Super Admin (${existingLocalSuper.email}) differs from configured ADMIN_EMAIL (${envEmail}). Preserving existing account; no duplicate created.`
-    );
-    return {
-      status: 'conflict',
-      existingEmail: existingLocalSuper.email,
-      configuredEmail: envEmail,
-    };
+    const previousEmail = existingLocalSuper.email;
+    const salt = await bcrypt.genSalt(12);
+    existingLocalSuper.email = envEmail;
+    existingLocalSuper.role = 'SUPER_ADMIN';
+    existingLocalSuper.status = 'active';
+    existingLocalSuper.passwordHash = await bcrypt.hash(envPassword, salt);
+    existingLocalSuper.provisionedFromEnv = true;
+    if (recoveryToken) {
+      existingLocalSuper.recoveryTokenApplied = recoveryToken;
+    }
+    await writeLocalAdmins(admins);
+    return { status: 'migrated', previousEmail, email: envEmail };
   }
 
   const salt = await bcrypt.genSalt(12);
@@ -209,6 +315,8 @@ export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionRe
     designation: 'Chief Administrator',
     bio: '',
     status: 'active',
+    provisionedFromEnv: true,
+    recoveryTokenApplied: recoveryToken,
     lastLogin: new Date().toISOString(),
     createdAt: new Date().toISOString(),
   });

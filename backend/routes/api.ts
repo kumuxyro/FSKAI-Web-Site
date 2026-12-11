@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { isMongoConnected } from '../config/mongodb.js';
 import {
   getAcademyInfo,
   registerTrial,
@@ -123,10 +124,11 @@ const router = Router();
 // ==========================================
 // PUBLIC API ROUTES (No private admin info or unpublished drafts)
 // ==========================================
-router.get('/health', (req, res) => {
+router.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
     system: 'FSKAI Karate Association Express Backend API',
+    database: isMongoConnected() ? 'connected' : 'fallback',
     timestamp: new Date().toISOString(),
   });
 });

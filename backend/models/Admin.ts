@@ -13,6 +13,8 @@ export interface IAdmin extends Document {
   designation?: string;
   bio?: string;
   status?: string;
+  provisionedFromEnv?: boolean;
+  recoveryTokenApplied?: string;
   lastLogin?: Date;
   createdAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -63,6 +65,14 @@ const AdminSchema: Schema = new Schema(
       type: String,
       default: 'active',
     },
+    provisionedFromEnv: {
+      type: Boolean,
+      default: false,
+    },
+    recoveryTokenApplied: {
+      type: String,
+      default: '',
+    },
     lastLogin: {
       type: Date,
       default: Date.now,
@@ -81,6 +91,8 @@ const AdminSchema: Schema = new Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.password;
+        delete ret.provisionedFromEnv;
+        delete ret.recoveryTokenApplied;
         return ret;
       },
     },
