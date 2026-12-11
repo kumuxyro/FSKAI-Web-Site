@@ -6,7 +6,7 @@ import existsSync from 'fs';
 import path from 'path';
 import { Admin } from '../models/Admin.js';
 import { isMongoConnected } from '../config/mongodb.js';
-import { AuthenticatedRequest, AdminRoleType, getJwtSecret } from '../middleware/auth.js';
+import { AuthenticatedRequest, AdminRoleType, getJwtSecret, isSuperAdminRole } from '../middleware/auth.js';
 import { recordActivityLog } from '../utils/activityLogger.js';
 
 const LOCAL_ADMINS_FILE = process.env.VERCEL
@@ -14,7 +14,7 @@ const LOCAL_ADMINS_FILE = process.env.VERCEL
   : path.join(process.cwd(), 'backend', 'data', 'admins.json');
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop';
-const ALLOWED_ROLES: AdminRoleType[] = ['Super Admin', 'Content Editor', 'Event Manager'];
+const ALLOWED_ROLES: AdminRoleType[] = ['SUPER_ADMIN', 'Super Admin', 'Content Editor', 'Event Manager'];
 
 interface StoredLocalAdmin {
   id: string;
@@ -57,12 +57,23 @@ async function writeLocalAdmins(admins: StoredLocalAdmin[]): Promise<void> {
   await fs.writeFile(LOCAL_ADMINS_FILE, JSON.stringify(admins, null, 2), 'utf-8');
 }
 
+function normalizeStoredRole(role: unknown): AdminRoleType {
+  if (typeof role === 'string' && isSuperAdminRole(role)) {
+    return 'SUPER_ADMIN';
+  }
+  if (role === 'Content Editor' || role === 'Event Manager') {
+    return role;
+  }
+  return 'Content Editor';
+}
+
 function sanitizeAdminUser(admin: any) {
+  const canonicalRole = normalizeStoredRole(admin.role);
   return {
     id: String(admin.id || admin._id || ''),
     name: String(admin.name || 'Administrator'),
-    email: String(admin.email || ''),
-    role: (ALLOWED_ROLES.includes(admin.role) ? admin.role : 'Content Editor') as AdminRoleType,
+    email: String(admin.email || '').trim().toLowerCase(),
+    role: canonicalRole,
     avatar: String(admin.avatar || DEFAULT_AVATAR),
     dojoBranch: String(admin.dojoBranch || 'Central Honbu Dojo'),
     phone: String(admin.phone || ''),
@@ -88,172 +99,125 @@ function signAdminToken(user: ReturnType<typeof sanitizeAdminUser>): string {
   );
 }
 
-async function hasAnyAdmin(): Promise<boolean> {
-  if (isMongoConnected()) {
-    const count = await (Admin as any).countDocuments();
-    return count > 0;
-  }
-  const localAdmins = await readLocalAdmins();
-  return localAdmins.length > 0;
-}
+export type SuperAdminProvisionResult =
+  | { status: 'created'; email: string }
+  | { status: 'existing'; email: string }
+  | { status: 'conflict'; existingEmail: string; configuredEmail: string }
+  | { status: 'unconfigured' };
 
-async function ensureEnvBootstrapAdmin(): Promise<void> {
+/**
+ * Idempotent, single-Super-Admin provisioning from server-side environment variables
+ * (ADMIN_EMAIL and ADMIN_PASSWORD).
+ * - Never overwrites an existing administrator password on redeployment.
+ * - Never creates duplicate Super Admin accounts.
+ * - Reports conflicts clearly if a different Super Admin already exists.
+ */
+export async function ensurePermanentSuperAdmin(): Promise<SuperAdminProvisionResult> {
   const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const envPassword = process.env.ADMIN_PASSWORD?.trim();
-  if (!envEmail || !envPassword) return;
+
+  if (!envEmail || !envPassword) {
+    console.warn(
+      '[FSKAI Auth] ADMIN_EMAIL or ADMIN_PASSWORD is not configured in server environment variables.'
+    );
+    return { status: 'unconfigured' };
+  }
 
   if (isMongoConnected()) {
-    const existing = await (Admin as any).findOne({ email: envEmail });
-    if (!existing) {
-      await (Admin as any).create({
+    // 1. Check if configured Super Admin already exists (preserve existing password hash)
+    const existingByEmail = await Admin.findOne({ email: envEmail });
+    if (existingByEmail) {
+      if (existingByEmail.role !== 'SUPER_ADMIN') {
+        existingByEmail.role = 'SUPER_ADMIN';
+        await existingByEmail.save();
+      }
+      return { status: 'existing', email: existingByEmail.email };
+    }
+
+    // 2. Check if another Super Admin already exists (prevent silent duplicates)
+    const existingSuper = await Admin.findOne({
+      role: { $in: ['SUPER_ADMIN', 'Super Admin'] },
+    });
+    if (existingSuper) {
+      console.error(
+        `[FSKAI Auth Conflict] Existing Super Admin (${existingSuper.email}) differs from configured ADMIN_EMAIL (${envEmail}). Preserving existing account; no duplicate created.`
+      );
+      return {
+        status: 'conflict',
+        existingEmail: existingSuper.email,
+        configuredEmail: envEmail,
+      };
+    }
+
+    // 3. Provision single designated Super Admin (password hashed via bcrypt in pre-save hook)
+    try {
+      await Admin.create({
         email: envEmail,
         password: envPassword,
-        name: 'FSKAI Chief Administrator',
-        role: 'Super Admin',
+        name: 'FSKAI Super Admin',
+        role: 'SUPER_ADMIN',
         avatar: DEFAULT_AVATAR,
+        dojoBranch: 'Central Honbu Dojo, Chennai',
         designation: 'Chief Administrator',
         status: 'active',
       });
+      console.log(`[FSKAI Auth] Permanent Super Admin provisioned in MongoDB for ${envEmail}`);
+      return { status: 'created', email: envEmail };
+    } catch (err: any) {
+      // Handle concurrent cold-start unique email race idempotently
+      if (err?.code === 11000) {
+        return { status: 'existing', email: envEmail };
+      }
+      throw err;
     }
-  } else {
-    const admins = await readLocalAdmins();
-    if (!admins.some((a) => a.email === envEmail)) {
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(envPassword, salt);
-      admins.push({
-        id: `adm-${Date.now()}`,
-        name: 'FSKAI Chief Administrator',
-        email: envEmail,
-        passwordHash,
-        role: 'Super Admin',
-        avatar: DEFAULT_AVATAR,
-        dojoBranch: 'Central Honbu Dojo',
-        phone: '',
-        designation: 'Chief Administrator',
-        bio: '',
-        status: 'active',
-        lastLogin: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      });
+  }
+
+  // Local fallback store when MongoDB is unavailable
+  const admins = await readLocalAdmins();
+  const existingLocal = admins.find((a) => a.email.toLowerCase() === envEmail);
+  if (existingLocal) {
+    if (existingLocal.role !== 'SUPER_ADMIN') {
+      existingLocal.role = 'SUPER_ADMIN';
       await writeLocalAdmins(admins);
     }
+    return { status: 'existing', email: existingLocal.email };
   }
+
+  const existingLocalSuper = admins.find((a) => isSuperAdminRole(a.role));
+  if (existingLocalSuper) {
+    console.error(
+      `[FSKAI Auth Conflict] Existing local Super Admin (${existingLocalSuper.email}) differs from configured ADMIN_EMAIL (${envEmail}). Preserving existing account; no duplicate created.`
+    );
+    return {
+      status: 'conflict',
+      existingEmail: existingLocalSuper.email,
+      configuredEmail: envEmail,
+    };
+  }
+
+  const salt = await bcrypt.genSalt(12);
+  const passwordHash = await bcrypt.hash(envPassword, salt);
+  admins.push({
+    id: `adm-super-admin`,
+    name: 'FSKAI Super Admin',
+    email: envEmail,
+    passwordHash,
+    role: 'SUPER_ADMIN',
+    avatar: DEFAULT_AVATAR,
+    dojoBranch: 'Central Honbu Dojo, Chennai',
+    phone: '',
+    designation: 'Chief Administrator',
+    bio: '',
+    status: 'active',
+    lastLogin: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+  });
+  await writeLocalAdmins(admins);
+  return { status: 'created', email: envEmail };
 }
 
-export const getAdminSetupStatus = async (_req: Request, res: Response) => {
-  try {
-    await ensureEnvBootstrapAdmin();
-    const adminExists = await hasAnyAdmin();
-    const envConfigured = Boolean(process.env.ADMIN_EMAIL?.trim() && process.env.ADMIN_PASSWORD?.trim());
-    return res.status(200).json({
-      success: true,
-      needsSetup: !adminExists && !envConfigured,
-    });
-  } catch (error: any) {
-    return res.status(500).json({
-      success: false,
-      error: error.message || 'Failed to check admin setup status',
-    });
-  }
-};
-
-export const setupInitialAdmin = async (req: Request, res: Response) => {
-  try {
-    await ensureEnvBootstrapAdmin();
-    const adminExists = await hasAnyAdmin();
-    const envConfigured = Boolean(process.env.ADMIN_EMAIL?.trim() && process.env.ADMIN_PASSWORD?.trim());
-
-    if (adminExists || envConfigured) {
-      return res.status(403).json({
-        success: false,
-        error: 'Initial administrator setup is already completed.',
-      });
-    }
-
-    const { name, email, password } = req.body;
-    if (typeof email !== 'string' || typeof password !== 'string') {
-      return res.status(400).json({ success: false, error: 'Valid email and password are required.' });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
-      return res.status(400).json({ success: false, error: 'Please provide a valid email address.' });
-    }
-
-    if (password.length < 8) {
-      return res.status(400).json({
-        success: false,
-        error: 'Password must be at least 8 characters long.',
-      });
-    }
-
-    const cleanName = typeof name === 'string' && name.trim() ? name.trim() : 'FSKAI Administrator';
-    let safeUser: ReturnType<typeof sanitizeAdminUser>;
-
-    if (isMongoConnected()) {
-      const created = await (Admin as any).create({
-        name: cleanName,
-        email: cleanEmail,
-        password,
-        role: 'Super Admin',
-        avatar: DEFAULT_AVATAR,
-        designation: 'Chief Administrator',
-        status: 'active',
-        lastLogin: new Date(),
-      });
-      safeUser = sanitizeAdminUser(created);
-    } else {
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(password, salt);
-      const created: StoredLocalAdmin = {
-        id: `adm-${Date.now()}`,
-        name: cleanName,
-        email: cleanEmail,
-        passwordHash,
-        role: 'Super Admin',
-        avatar: DEFAULT_AVATAR,
-        dojoBranch: 'Central Honbu Dojo',
-        phone: '',
-        designation: 'Chief Administrator',
-        bio: '',
-        status: 'active',
-        lastLogin: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-      await writeLocalAdmins([created]);
-      safeUser = sanitizeAdminUser(created);
-    }
-
-    const token = signAdminToken(safeUser);
-
-    await recordActivityLog({
-      adminName: safeUser.name,
-      adminEmail: safeUser.email,
-      adminRole: safeUser.role,
-      adminAvatar: safeUser.avatar,
-      actionType: 'CREATE',
-      module: 'Authentication',
-      description: `Initial Super Admin account configured for ${safeUser.email}`,
-      affectedRecordId: safeUser.id,
-      req,
-    });
-
-    return res.status(201).json({
-      success: true,
-      token,
-      user: safeUser,
-    });
-  } catch (error: any) {
-    return res.status(500).json({
-      success: false,
-      error: error.message || 'Failed to complete initial admin setup',
-    });
-  }
-};
-
 export const adminLogin = async (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
   if (typeof email !== 'string' || !email.trim()) {
     return res.status(400).json({
@@ -279,14 +243,10 @@ export const adminLogin = async (req: Request, res: Response) => {
   }
 
   try {
-    await ensureEnvBootstrapAdmin();
-
-    // Check env override if configured
-    const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-    const envPassword = process.env.ADMIN_PASSWORD?.trim();
+    await ensurePermanentSuperAdmin();
 
     if (isMongoConnected()) {
-      const adminUser = await (Admin as any).findOne({ email: cleanEmail });
+      const adminUser = await Admin.findOne({ email: cleanEmail });
 
       if (!adminUser) {
         return res.status(401).json({
@@ -302,9 +262,7 @@ export const adminLogin = async (req: Request, res: Response) => {
         });
       }
 
-      const envMatch = Boolean(envEmail && envPassword && cleanEmail === envEmail && password === envPassword);
-      const isMatch = envMatch || (await adminUser.comparePassword(password));
-
+      const isMatch = await adminUser.comparePassword(password);
       if (!isMatch) {
         return res.status(401).json({
           success: false,
@@ -339,7 +297,7 @@ export const adminLogin = async (req: Request, res: Response) => {
 
     // Local bcrypt-backed store when MongoDB is not connected
     const localAdmins = await readLocalAdmins();
-    const adminUser = localAdmins.find((a) => a.email === cleanEmail);
+    const adminUser = localAdmins.find((a) => a.email.toLowerCase() === cleanEmail);
 
     if (!adminUser) {
       return res.status(401).json({
@@ -355,9 +313,7 @@ export const adminLogin = async (req: Request, res: Response) => {
       });
     }
 
-    const envMatch = Boolean(envEmail && envPassword && cleanEmail === envEmail && password === envPassword);
-    const isMatch = envMatch || (await bcrypt.compare(password, adminUser.passwordHash));
-
+    const isMatch = await bcrypt.compare(password, adminUser.passwordHash);
     if (!isMatch) {
       return res.status(401).json({
         success: false,
@@ -590,10 +546,17 @@ export const createAdminUser = async (req: AuthenticatedRequest, res: Response) 
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const safeRole: AdminRoleType = ALLOWED_ROLES.includes(role) ? role : 'Content Editor';
+    const safeRole: AdminRoleType = normalizeStoredRole(role);
+
+    if (isSuperAdminRole(safeRole)) {
+      return res.status(409).json({
+        success: false,
+        error: 'Only one designated Super Admin account is permitted.',
+      });
+    }
 
     if (isMongoConnected()) {
-      const existing = await (Admin as any).findOne({ email: cleanEmail });
+      const existing = await Admin.findOne({ email: cleanEmail });
       if (existing) {
         return res.status(400).json({ success: false, error: 'An admin with this email already exists' });
       }
@@ -687,7 +650,16 @@ export const updateAdminUser = async (req: AuthenticatedRequest, res: Response) 
 
       if (typeof name === 'string') admin.name = name.trim();
       if (typeof email === 'string' && email.trim()) admin.email = email.trim().toLowerCase();
-      if (ALLOWED_ROLES.includes(role)) admin.role = role;
+      if (ALLOWED_ROLES.includes(role)) {
+        const nextRole = normalizeStoredRole(role);
+        if (isSuperAdminRole(nextRole) && !isSuperAdminRole(admin.role)) {
+          return res.status(409).json({
+            success: false,
+            error: 'Only one designated Super Admin account is permitted.',
+          });
+        }
+        admin.role = nextRole;
+      }
       if (typeof avatar === 'string') admin.avatar = avatar.trim();
       if (typeof phone === 'string') admin.phone = phone.trim();
       if (typeof designation === 'string') admin.designation = designation.trim();
@@ -709,7 +681,16 @@ export const updateAdminUser = async (req: AuthenticatedRequest, res: Response) 
     const admin = localAdmins[idx];
     if (typeof name === 'string') admin.name = name.trim();
     if (typeof email === 'string' && email.trim()) admin.email = email.trim().toLowerCase();
-    if (ALLOWED_ROLES.includes(role)) admin.role = role;
+    if (ALLOWED_ROLES.includes(role)) {
+      const nextRole = normalizeStoredRole(role);
+      if (isSuperAdminRole(nextRole) && !isSuperAdminRole(admin.role)) {
+        return res.status(409).json({
+          success: false,
+          error: 'Only one designated Super Admin account is permitted.',
+        });
+      }
+      admin.role = nextRole;
+    }
     if (typeof avatar === 'string') admin.avatar = avatar.trim();
     if (typeof phone === 'string') admin.phone = phone.trim();
     if (typeof designation === 'string') admin.designation = designation.trim();

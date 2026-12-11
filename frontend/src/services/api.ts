@@ -158,28 +158,6 @@ export async function getPublicFaqsApi() {
 // ==========================================
 // AUTH API
 // ==========================================
-export async function getAdminSetupStatusApi(): Promise<{ success: boolean; needsSetup: boolean }> {
-  const res = await fetch(`${API_BASE_URL}/admin/setup-status`);
-  const data = await res.json().catch(() => ({ success: false, needsSetup: false }));
-  return data;
-}
-
-export async function setupInitialAdminApi(payload: { name: string; email: string; password: string }) {
-  const res = await fetch(`${API_BASE_URL}/admin/setup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || 'Setup failed');
-  }
-  if (data.token) {
-    setAuthToken(data.token);
-  }
-  return data;
-}
-
 export async function loginAdminApi(email: string, password: string) {
   const res = await fetch(`${API_BASE_URL}/admin/login`, {
     method: 'POST',

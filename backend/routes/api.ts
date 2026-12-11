@@ -6,8 +6,6 @@ import {
 } from '../controllers/academyController.js';
 
 import {
-  getAdminSetupStatus,
-  setupInitialAdmin,
   adminLogin,
   adminLogout,
   getAdminProfile,
@@ -159,10 +157,8 @@ router.get('/public/media/stream', streamPublicMediaUpdates);
 router.get('/media/file/:mediaId', serveMediaFile);
 
 // ==========================================
-// PRIVATE ADMIN AUTHENTICATION & BOOTSTRAP
+// PRIVATE ADMIN AUTHENTICATION (Login only — no public registration/setup)
 // ==========================================
-router.get('/admin/setup-status', getAdminSetupStatus);
-router.post('/admin/setup', setupInitialAdmin);
 router.post('/admin/login', adminLogin);
 
 // ==========================================

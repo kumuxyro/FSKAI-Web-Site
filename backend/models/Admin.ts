@@ -33,11 +33,11 @@ const AdminSchema: Schema = new Schema(
     },
     role: {
       type: String,
-      default: 'Super Admin',
+      default: 'SUPER_ADMIN',
     },
     name: {
       type: String,
-      default: 'Hanshi Sunil Gavaskar',
+      default: 'FSKAI Super Admin',
     },
     avatar: {
       type: String,
@@ -53,11 +53,11 @@ const AdminSchema: Schema = new Schema(
     },
     designation: {
       type: String,
-      default: 'Chief Administrator & Grand Master',
+      default: 'Chief Administrator',
     },
     bio: {
       type: String,
-      default: 'Hanshi Sunil Gavaskar is the founder and Grandmaster of Funakoshi Shotokan Karate Association India.',
+      default: 'Authorized Chief Administrator of Funakoshi Shotokan Karate Association International.',
     },
     status: {
       type: String,
@@ -76,7 +76,7 @@ const AdminSchema: Schema = new Schema(
     timestamps: true,
     strict: false,
     toJSON: {
-      transform: (doc, ret: Record<string, any>) => {
+      transform: (_doc, ret: Record<string, any>) => {
         ret.id = ret._id ? ret._id.toString() : '';
         delete ret._id;
         delete ret.__v;
@@ -89,16 +89,17 @@ const AdminSchema: Schema = new Schema(
 
 AdminSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password as string, salt);
-  } catch (err: any) {
-    throw err;
-  }
+  const pwd = this.password as string;
+  // Avoid double-hashing if already a bcrypt hash
+  if (/^\$2[aby]\$\d{2}\$/.test(pwd)) return;
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(pwd, salt);
 });
 
 AdminSchema.methods.comparePassword = async function (candidatePassword: string): Promise<boolean> {
+  if (!candidatePassword || !this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-export const Admin = mongoose.models.Admin || mongoose.model<IAdmin>('Admin', AdminSchema);
+export const Admin: mongoose.Model<IAdmin> =
+  (mongoose.models.Admin as mongoose.Model<IAdmin>) || mongoose.model<IAdmin>('Admin', AdminSchema);

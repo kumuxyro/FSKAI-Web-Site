@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { isMongoConnected } from '../config/mongodb.js';
 import { dataStore } from '../store/jsonStore.js';
+import { isSuperAdminRole } from '../middleware/auth.js';
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -202,7 +203,7 @@ export const deleteAuditLog = async (req: Request, res: Response) => {
     const { id } = req.params;
     const currentUser = (req as any).user;
 
-    if (currentUser?.role !== 'Super Admin') {
+    if (!isSuperAdminRole(currentUser?.role)) {
       return res.status(403).json({ success: false, error: 'Only Super Admins can delete audit logs' });
     }
 
@@ -222,7 +223,7 @@ export const clearAuditLogs = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
 
-    if (currentUser?.role !== 'Super Admin') {
+    if (!isSuperAdminRole(currentUser?.role)) {
       return res.status(403).json({ success: false, error: 'Only Super Admins can clear audit logs' });
     }
 

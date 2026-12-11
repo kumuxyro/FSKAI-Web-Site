@@ -3,7 +3,6 @@ import { AdminUser, AdminRole } from '../types/admin';
 import {
   loginAdminApi,
   logoutAdminApi,
-  setupInitialAdminApi,
   updateAdminProfileApi,
   removeAuthToken,
   setAuthToken,
@@ -17,11 +16,6 @@ interface AdminAuthContextType {
     email: string,
     password?: string
   ) => Promise<{ success: boolean; error?: string }>;
-  setupInitialAdmin: (
-    name: string,
-    email: string,
-    password: string
-  ) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (
     updatedFields: Partial<AdminUser> & { password?: string }
@@ -30,11 +24,17 @@ interface AdminAuthContextType {
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
+const normalizeClientRole = (role: unknown): AdminRole => {
+  if (role === 'SUPER_ADMIN' || role === 'Super Admin') return 'Super Admin';
+  if (role === 'Event Manager') return 'Event Manager';
+  return 'Content Editor';
+};
+
 const normalizeUser = (raw: any, fallbackEmail: string): AdminUser => ({
   id: raw?.id || '',
   name: raw?.name || 'Administrator',
   email: raw?.email || fallbackEmail,
-  role: (raw?.role as AdminRole) || 'Content Editor',
+  role: normalizeClientRole(raw?.role),
   avatar:
     raw?.avatar ||
     'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
@@ -79,34 +79,11 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setUser(normalizeUser(res.user, email.trim()));
         return { success: true };
       }
-      return { success: false, error: res?.error || 'Invalid credentials' };
+      return { success: false, error: res?.error || 'Invalid email or password' };
     } catch (err: any) {
       return {
         success: false,
         error: err.message || 'Login failed. Please verify email and password.',
-      };
-    }
-  };
-
-  const setupInitialAdmin = async (
-    name: string,
-    email: string,
-    password: string
-  ): Promise<{ success: boolean; error?: string }> => {
-    try {
-      const res = await setupInitialAdminApi({ name: name.trim(), email: email.trim(), password });
-      if (res && res.success && res.user) {
-        if (res.token) {
-          setAuthToken(res.token);
-        }
-        setUser(normalizeUser(res.user, email.trim()));
-        return { success: true };
-      }
-      return { success: false, error: res?.error || 'Initial setup failed' };
-    } catch (err: any) {
-      return {
-        success: false,
-        error: err.message || 'Failed to complete initial administrator setup.',
       };
     }
   };
@@ -125,7 +102,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (res && res.success && res.user) {
         setUser((prev) => ({
           ...(prev || normalizeUser(res.user, res.user.email || '')),
-          ...res.user,
+          ...normalizeUser(res.user, res.user.email || prev?.email || ''),
         }));
         return { success: true };
       }
@@ -141,7 +118,6 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         user,
         isAuthenticated: !!user,
         login,
-        setupInitialAdmin,
         logout,
         updateProfile,
       }}
@@ -158,4 +134,3 @@ export const useAdminAuth = (): AdminAuthContextType => {
   }
   return context;
 };
-

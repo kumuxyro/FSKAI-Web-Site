@@ -2,7 +2,11 @@ import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
-export type AdminRoleType = 'Super Admin' | 'Content Editor' | 'Event Manager';
+export type AdminRoleType = 'SUPER_ADMIN' | 'Super Admin' | 'Content Editor' | 'Event Manager';
+
+export function isSuperAdminRole(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'Super Admin';
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -82,7 +86,12 @@ export const requireRole = (...allowedRoles: AdminRoleType[]) => {
       });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    const userIsSuper = isSuperAdminRole(req.user.role);
+    const superAllowed = allowedRoles.some((r) => isSuperAdminRole(r));
+    const authorized =
+      allowedRoles.includes(req.user.role) || (userIsSuper && superAllowed);
+
+    if (!authorized) {
       return res.status(403).json({
         success: false,
         error: 'Access denied. You do not have permission to perform this action.',

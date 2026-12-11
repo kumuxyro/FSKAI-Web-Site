@@ -354,11 +354,11 @@ export const AdminRolesPage: React.FC = () => {
                   <td className="p-3 text-zinc-300 font-mono text-[11px]">{adm.email}</td>
                   <td className="p-3">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      adm.role === 'Super Admin' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                      adm.role === 'SUPER_ADMIN' || adm.role === 'Super Admin' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
                       adm.role === 'Content Editor' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
                       'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                     }`}>
-                      {adm.role}
+                      {adm.role === 'SUPER_ADMIN' ? 'Super Admin' : adm.role}
                     </span>
                   </td>
                   <td className="p-3 text-zinc-400 text-[11px]">
@@ -518,7 +518,6 @@ export const AdminRolesPage: React.FC = () => {
                   onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value as AdminRole })}
                   className="w-full px-3 py-2 bg-[#141416] border border-white/10 rounded-xl text-xs text-white"
                 >
-                  <option value="Super Admin">Super Admin</option>
                   <option value="Content Editor">Content Editor</option>
                   <option value="Event Manager">Event Manager</option>
                 </select>

@@ -5,6 +5,7 @@ import apiRoutes from './routes/api.js';
 import { connectMongoDB } from './config/mongodb.js';
 import { dataStore } from './store/jsonStore.js';
 import { ensureMediaSeeded } from './services/mediaRepository.js';
+import { ensurePermanentSuperAdmin } from './controllers/authController.js';
 
 let initPromise: Promise<void> | null = null;
 
@@ -15,6 +16,7 @@ export function initializeBackend(): Promise<void> {
       if (connected) {
         await dataStore.normalizeMasterBeltRankInDb();
       }
+      await ensurePermanentSuperAdmin();
       await ensureMediaSeeded();
     })().catch((err) => {
       // Allow retry on next invocation if cold-start initialization failed transiently

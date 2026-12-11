@@ -1,4 +1,4 @@
-export type AdminRole = 'Super Admin' | 'Content Editor' | 'Event Manager';
+export type AdminRole = 'SUPER_ADMIN' | 'Super Admin' | 'Content Editor' | 'Event Manager';
 
 export interface AdminUser {
   id: string;
