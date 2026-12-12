@@ -5,19 +5,20 @@ import { isMongoConnected } from '../config/mongodb.js';
 import {
   AdmissionApplication,
   ADMISSION_STATUSES,
-  KARATE_EXPERIENCE_LEVELS,
   AdmissionStatus,
-  KarateExperienceLevel,
+  AdmissionStatusHistoryEntry,
 } from '../models/AdmissionApplication.js';
+import { AuthenticatedRequest } from '../middleware/auth.js';
 import { recordActivityLog } from '../utils/activityLogger.js';
 import { dispatchAdmissionNotifications } from '../utils/notificationService.js';
+import { admissionsRealtimeBus } from '../services/admissionsRealtimeBus.js';
 
 const COLLECTION = 'admissions.json';
 
 // In-memory rate limiter & duplicate submission guard (per IP + submission fingerprint)
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const RATE_LIMIT_MAX_REQUESTS = 8;
-const DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const RATE_LIMIT_MAX_REQUESTS = 12;
+const DUPLICATE_WINDOW_MS = 2 * 60 * 1000; // 2 minutes accidental double-submit guard
 
 const ipRequestLog = new Map<string, number[]>();
 const recentSubmissionFingerprints = new Map<string, number>();
@@ -70,6 +71,15 @@ function isValidDateOfBirth(dob: string): boolean {
   return parsed >= minDate && parsed <= now;
 }
 
+function parseIsoDateBoundary(raw: unknown, endOfDay: boolean): Date | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const suffix = endOfDay ? 'T23:59:59.999Z' : 'T00:00:00.000Z';
+  const parsed = new Date(`${trimmed}${suffix}`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function generateApplicationId(): string {
   const year = new Date().getFullYear();
   const randomCode = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -78,6 +88,29 @@ function generateApplicationId(): string {
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizeStatusHistory(record: any): AdmissionStatusHistoryEntry[] {
+  if (Array.isArray(record?.statusHistory) && record.statusHistory.length > 0) {
+    return record.statusHistory;
+  }
+  return [
+    {
+      status: (record?.status || 'NEW') as AdmissionStatus,
+      changedAt: record?.submittedAt || record?.createdAt || new Date().toISOString(),
+      changedBy: 'Applicant Submission',
+      changedByEmail: '',
+      note: 'Application received',
+    },
+  ];
+}
+
+function normalizeApplicationRecord(raw: any): Record<string, any> {
+  if (!raw) return raw;
+  const json = typeof raw.toJSON === 'function' ? raw.toJSON() : { ...raw };
+  json.id = json.id || (raw._id ? String(raw._id) : '');
+  json.statusHistory = normalizeStatusHistory(json);
+  return json;
 }
 
 /**
@@ -104,7 +137,7 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
       });
     }
 
-    // 3. Extract & Sanitize all 13 fields
+    // 3. Extract & Sanitize fields
     const studentFullName = sanitizeText(req.body?.studentFullName, 140);
     const dateOfBirth = sanitizeText(req.body?.dateOfBirth, 30);
     const gender = sanitizeText(req.body?.gender, 40);
@@ -114,9 +147,10 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
     const email = sanitizeText(req.body?.email, 160).toLowerCase();
     const residentialAddress = sanitizeText(req.body?.residentialAddress, 500);
     const city = sanitizeText(req.body?.city, 100);
-    const karateExperienceRaw = sanitizeText(req.body?.karateExperience, 40);
+    const karateExperience = sanitizeText(req.body?.karateExperience, 120);
     const interestedProgram = sanitizeText(req.body?.interestedProgram, 160);
     const preferredLocation = sanitizeText(req.body?.preferredLocation, 200);
+    const preferredSlot = sanitizeText(req.body?.preferredSlot, 120);
     const additionalInfo = sanitizeText(req.body?.additionalInfo, 1500);
 
     // 4. Strict Validation
@@ -133,7 +167,7 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
     if (!isValidPhone(contactNumber)) {
       errors.contactNumber = 'Please enter a valid contact phone number (7–15 digits).';
     }
-    if (!isValidPhone(whatsappNumber)) {
+    if (whatsappNumber && !isValidPhone(whatsappNumber)) {
       errors.whatsappNumber = 'Please enter a valid WhatsApp number (7–15 digits).';
     }
     if (!isValidEmail(email)) {
@@ -142,17 +176,14 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
     if (residentialAddress.length < 5) {
       errors.residentialAddress = 'Full residential address is required.';
     }
-    if (city.length < 2) {
-      errors.city = 'City is required.';
+    if (city && city.length < 2) {
+      errors.city = 'Please enter a valid city name.';
     }
-    if (!KARATE_EXPERIENCE_LEVELS.includes(karateExperienceRaw as KarateExperienceLevel)) {
-      errors.karateExperience = 'Please select Beginner, Intermediate, or Advanced.';
+    if (karateExperience.length < 2) {
+      errors.karateExperience = 'Please select your karate experience level.';
     }
     if (interestedProgram.length < 2) {
       errors.interestedProgram = 'Please select an interested training program.';
-    }
-    if (preferredLocation.length < 2) {
-      errors.preferredLocation = 'Please select a preferred training location.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -163,11 +194,13 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
       });
     }
 
-    // 5. Duplicate submission prevention (same student + email + phone + program within 10 minutes)
+    // 5. Duplicate submission prevention (same student + email + phone + program within 2 minutes)
     const now = Date.now();
     const fingerprint = crypto
       .createHash('sha256')
-      .update(`${studentFullName.toLowerCase()}|${email}|${contactNumber.replace(/\D/g, '')}|${interestedProgram.toLowerCase()}`)
+      .update(
+        `${studentFullName.toLowerCase()}|${email}|${contactNumber.replace(/\D/g, '')}|${interestedProgram.toLowerCase()}`
+      )
       .digest('hex');
 
     for (const [key, ts] of recentSubmissionFingerprints.entries()) {
@@ -210,9 +243,18 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
     }
 
     const submittedAt = new Date().toISOString();
+    const initialHistory: AdmissionStatusHistoryEntry[] = [
+      {
+        status: 'NEW',
+        changedAt: submittedAt,
+        changedBy: 'Applicant Submission',
+        changedByEmail: '',
+        note: 'Application submitted via online FSKAI admission portal',
+      },
+    ];
 
-    // Server strictly controls applicationId, status ('NEW'), adminNotes (''), and submittedAt
-    const savedRecord = await dataStore.create<any>(COLLECTION, {
+    // Server strictly controls applicationId, status ('NEW'), statusHistory, adminNotes (''), and submittedAt
+    const rawSaved = await dataStore.create<any>(COLLECTION, {
       applicationId,
       studentFullName,
       dateOfBirth,
@@ -223,11 +265,13 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
       email,
       residentialAddress,
       city,
-      karateExperience: karateExperienceRaw as KarateExperienceLevel,
+      karateExperience,
       interestedProgram,
       preferredLocation,
+      preferredSlot,
       additionalInfo,
       status: 'NEW' as AdmissionStatus,
+      statusHistory: initialHistory,
       adminNotes: '',
       notificationStatus: {
         emailSent: false,
@@ -237,17 +281,25 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
       submittedAt,
     });
 
+    const savedRecord = normalizeApplicationRecord(rawSaved);
     recentSubmissionFingerprints.set(fingerprint, now);
 
-    // 7. Optional notification dispatch (disabled by default until real provider credentials are configured;
-    //    any delivery issue never blocks or discards the saved admission application)
+    // Broadcast real-time event immediately to connected authenticated Admin Panel clients
+    admissionsRealtimeBus.broadcast('admission:created', {
+      id: savedRecord.id,
+      applicationId: savedRecord.applicationId,
+      status: savedRecord.status,
+      application: savedRecord,
+    });
+
+    // 7. Optional notification dispatch (disabled by default until real provider credentials are configured)
     const notification = await dispatchAdmissionNotifications({
       applicationId: savedRecord.applicationId,
       studentFullName,
       email,
-      whatsappNumber,
+      whatsappNumber: whatsappNumber || contactNumber,
       interestedProgram,
-      preferredLocation,
+      preferredLocation: preferredLocation || preferredSlot || 'FSKAI Dojo',
       submittedAt,
     });
 
@@ -262,7 +314,26 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
       message: 'YOUR APPLICATION HAS BEEN SUCCESSFULLY SUBMITTED!',
       applicationId: savedRecord.applicationId,
       submittedAt: savedRecord.submittedAt || submittedAt,
-      status: 'NEW',
+      status: savedRecord.status || 'NEW',
+      application: {
+        applicationId: savedRecord.applicationId,
+        studentFullName: savedRecord.studentFullName,
+        dateOfBirth: savedRecord.dateOfBirth,
+        gender: savedRecord.gender,
+        parentGuardianName: savedRecord.parentGuardianName,
+        contactNumber: savedRecord.contactNumber,
+        whatsappNumber: savedRecord.whatsappNumber,
+        email: savedRecord.email,
+        residentialAddress: savedRecord.residentialAddress,
+        city: savedRecord.city,
+        karateExperience: savedRecord.karateExperience,
+        interestedProgram: savedRecord.interestedProgram,
+        preferredLocation: savedRecord.preferredLocation,
+        preferredSlot: savedRecord.preferredSlot,
+        additionalInfo: savedRecord.additionalInfo,
+        status: savedRecord.status || 'NEW',
+        submittedAt: savedRecord.submittedAt || submittedAt,
+      },
       notification: {
         emailSent: notification.emailSent,
         whatsappSent: notification.whatsappSent,
@@ -278,12 +349,33 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
 };
 
 /**
- * PROTECTED ADMIN ENDPOINT: List all Admission Applications with search, status filter, pagination
+ * PROTECTED ADMIN SSE ENDPOINT: Real-time Admission Application Stream
+ * Authenticated via Authorization: Bearer <JWT> header through requireAdminAuth middleware.
+ */
+export const streamAdminAdmissions = (req: AuthenticatedRequest, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const cleanup = admissionsRealtimeBus.addClient(res);
+  req.on('close', () => {
+    cleanup();
+  });
+};
+
+/**
+ * PROTECTED ADMIN ENDPOINT: List all Admission Applications with search, status, date filter, sort & pagination
  */
 export const getAdmissions = async (req: Request, res: Response) => {
   try {
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
     const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : 'ALL';
+    const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim().toLowerCase() : 'newest';
+    const sortDir: 1 | -1 = rawSort === 'oldest' ? 1 : -1;
+    const dateFrom = parseIsoDateBoundary(req.query.dateFrom, false);
+    const dateTo = parseIsoDateBoundary(req.query.dateTo, true);
     const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '10'), 10) || 10));
 
@@ -297,6 +389,11 @@ export const getAdmissions = async (req: Request, res: Response) => {
       if (validStatus) {
         query.status = validStatus;
       }
+      if (dateFrom || dateTo) {
+        query.submittedAt = {};
+        if (dateFrom) query.submittedAt.$gte = dateFrom;
+        if (dateTo) query.submittedAt.$lte = dateTo;
+      }
       if (rawSearch) {
         const escaped = escapeRegex(rawSearch);
         query.$or = [
@@ -306,20 +403,17 @@ export const getAdmissions = async (req: Request, res: Response) => {
           { applicationId: { $regex: escaped, $options: 'i' } },
           { email: { $regex: escaped, $options: 'i' } },
           { city: { $regex: escaped, $options: 'i' } },
+          { interestedProgram: { $regex: escaped, $options: 'i' } },
         ];
       }
 
       const total = await AdmissionApplication.countDocuments(query);
       const docs = await AdmissionApplication.find(query)
-        .sort({ submittedAt: -1, createdAt: -1 })
+        .sort({ submittedAt: sortDir, createdAt: sortDir })
         .skip((page - 1) * limit)
         .limit(limit);
 
-      const data = docs.map((doc: any) => {
-        const json = doc.toJSON();
-        json.id = json.id || doc._id.toString();
-        return json;
-      });
+      const data = docs.map((doc: any) => normalizeApplicationRecord(doc));
 
       return res.status(200).json({
         success: true,
@@ -331,19 +425,40 @@ export const getAdmissions = async (req: Request, res: Response) => {
       });
     }
 
-    // Fallback JSON store
-    const allResult = await dataStore.find<any>(COLLECTION, {
+    // Local fallback store (supports search, status, dateFrom/dateTo, sort, pagination)
+    const allRaw = await dataStore.find<any>(COLLECTION, {
       status: validStatus || 'all',
       search: rawSearch,
-      page,
-      limit,
+      page: 1,
+      limit: 5000,
       sortBy: 'submittedAt',
-      sortOrder: 'desc',
+      sortOrder: sortDir === 1 ? 'asc' : 'desc',
     });
+
+    let items = (allRaw.data || []).map((rec) => normalizeApplicationRecord(rec));
+
+    if (dateFrom || dateTo) {
+      items = items.filter((item) => {
+        const ts = new Date(item.submittedAt || item.createdAt || '').getTime();
+        if (Number.isNaN(ts)) return false;
+        if (dateFrom && ts < dateFrom.getTime()) return false;
+        if (dateTo && ts > dateTo.getTime()) return false;
+        return true;
+      });
+    }
+
+    const total = items.length;
+    const totalPages = Math.ceil(total / limit) || 1;
+    const startIdx = (page - 1) * limit;
+    const paginated = items.slice(startIdx, startIdx + limit);
 
     return res.status(200).json({
       success: true,
-      ...allResult,
+      data: paginated,
+      total,
+      page,
+      limit,
+      totalPages,
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -354,17 +469,18 @@ export const getAdmissions = async (req: Request, res: Response) => {
 };
 
 /**
- * PROTECTED ADMIN ENDPOINT: Admission Applications Dashboard Statistics
+ * PROTECTED ADMIN ENDPOINT: Admission Applications Dashboard Statistics (calculated strictly from DB)
  */
 export const getAdmissionStats = async (_req: Request, res: Response) => {
   try {
-    const [total, newCount, underReview, contacted, approved, rejected] = await Promise.all([
+    const [total, newCount, underReview, onHold, approved, rejected, contacted] = await Promise.all([
       dataStore.count(COLLECTION),
       dataStore.count(COLLECTION, 'NEW'),
       dataStore.count(COLLECTION, 'UNDER REVIEW'),
-      dataStore.count(COLLECTION, 'CONTACTED'),
+      dataStore.count(COLLECTION, 'ON HOLD'),
       dataStore.count(COLLECTION, 'APPROVED'),
       dataStore.count(COLLECTION, 'REJECTED'),
+      dataStore.count(COLLECTION, 'CONTACTED'),
     ]);
 
     return res.status(200).json({
@@ -373,9 +489,10 @@ export const getAdmissionStats = async (_req: Request, res: Response) => {
         total,
         new: newCount,
         underReview,
-        contacted,
+        onHold,
         approved,
         rejected,
+        contacted,
       },
     });
   } catch (error: any) {
@@ -401,7 +518,7 @@ export const getAdmissionById = async (req: Request, res: Response) => {
     }
     return res.status(200).json({
       success: true,
-      data: record,
+      data: normalizeApplicationRecord(record),
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -413,19 +530,22 @@ export const getAdmissionById = async (req: Request, res: Response) => {
 
 /**
  * PROTECTED ADMIN ENDPOINT: Update Admission Status and/or Private Administrative Notes
+ * Strictly preserves applicant fields and appends idempotent timestamped status history.
  */
-export const updateAdmission = async (req: Request, res: Response) => {
+export const updateAdmission = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const oldRecord = await dataStore.findById<any>(COLLECTION, id);
-    if (!oldRecord) {
+    const oldRaw = await dataStore.findById<any>(COLLECTION, id);
+    if (!oldRaw) {
       return res.status(404).json({
         success: false,
         error: 'Admission application not found.',
       });
     }
+    const oldRecord = normalizeApplicationRecord(oldRaw);
 
     const updatePayload: Record<string, any> = {};
+    let statusChanged = false;
 
     if (req.body?.status !== undefined) {
       const normalizedStatus = String(req.body.status).trim().toUpperCase();
@@ -435,31 +555,58 @@ export const updateAdmission = async (req: Request, res: Response) => {
           error: `Invalid status. Allowed values: ${ADMISSION_STATUSES.join(', ')}.`,
         });
       }
-      updatePayload.status = normalizedStatus;
+
+      if (normalizedStatus !== oldRecord.status) {
+        statusChanged = true;
+        updatePayload.status = normalizedStatus;
+        const statusNote = sanitizeText(req.body?.statusNote, 400);
+        const nextHistory: AdmissionStatusHistoryEntry[] = [
+          ...normalizeStatusHistory(oldRecord),
+          {
+            status: normalizedStatus as AdmissionStatus,
+            changedAt: new Date().toISOString(),
+            changedBy: req.user?.name || 'Administrator',
+            changedByEmail: req.user?.email || '',
+            note: statusNote || `Status updated from ${oldRecord.status} to ${normalizedStatus}`,
+          },
+        ];
+        updatePayload.statusHistory = nextHistory;
+      }
     }
 
     if (req.body?.adminNotes !== undefined) {
-      updatePayload.adminNotes = sanitizeText(req.body.adminNotes, 3000);
+      const cleanedNotes = sanitizeText(req.body.adminNotes, 3000);
+      if (cleanedNotes !== (oldRecord.adminNotes || '')) {
+        updatePayload.adminNotes = cleanedNotes;
+      }
     }
 
+    // Safe against duplicate / no-op status update requests
     if (Object.keys(updatePayload).length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'No valid update fields provided.',
+      return res.status(200).json({
+        success: true,
+        message: 'No changes detected.',
+        data: oldRecord,
       });
     }
 
-    const updated = await dataStore.update<any>(COLLECTION, id, updatePayload);
-    if (!updated) {
+    const updatedRaw = await dataStore.update<any>(COLLECTION, id, updatePayload);
+    if (!updatedRaw) {
       return res.status(404).json({
         success: false,
         error: 'Admission application not found.',
       });
     }
+    const updated = normalizeApplicationRecord(updatedRaw);
 
     let actionType = 'Update Admission Application';
-    if (updatePayload.status === 'APPROVED') actionType = 'Approve Admission';
-    else if (updatePayload.status === 'REJECTED') actionType = 'Reject Admission';
+    if (statusChanged) {
+      if (updatePayload.status === 'APPROVED') actionType = 'Approve Admission';
+      else if (updatePayload.status === 'REJECTED') actionType = 'Reject Admission';
+      else if (updatePayload.status === 'ON HOLD') actionType = 'Hold Admission';
+      else if (updatePayload.status === 'UNDER REVIEW') actionType = 'Review Admission';
+      else if (updatePayload.status === 'CONTACTED') actionType = 'Contacted Admission';
+    }
 
     await recordActivityLog({
       actionType,
@@ -469,6 +616,13 @@ export const updateAdmission = async (req: Request, res: Response) => {
       oldValue: { status: oldRecord.status, adminNotes: oldRecord.adminNotes },
       newValue: { status: updated.status, adminNotes: updated.adminNotes },
       req,
+    });
+
+    admissionsRealtimeBus.broadcast('admission:updated', {
+      id: updated.id,
+      applicationId: updated.applicationId,
+      status: updated.status,
+      application: updated,
     });
 
     return res.status(200).json({
@@ -517,6 +671,11 @@ export const deleteAdmission = async (req: Request, res: Response) => {
         status: oldRecord.status,
       },
       req,
+    });
+
+    admissionsRealtimeBus.broadcast('admission:deleted', {
+      id: oldRecord.id || id,
+      applicationId: oldRecord.applicationId,
     });
 
     return res.status(200).json({

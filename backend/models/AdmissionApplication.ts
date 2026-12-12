@@ -3,11 +3,20 @@ import mongoose, { Schema, Document } from 'mongoose';
 export type AdmissionStatus =
   | 'NEW'
   | 'UNDER REVIEW'
-  | 'CONTACTED'
+  | 'ON HOLD'
   | 'APPROVED'
-  | 'REJECTED';
+  | 'REJECTED'
+  | 'CONTACTED';
 
 export type KarateExperienceLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface AdmissionStatusHistoryEntry {
+  status: AdmissionStatus;
+  changedAt: Date | string;
+  changedBy: string;
+  changedByEmail?: string;
+  note?: string;
+}
 
 export interface IAdmissionApplication extends Document {
   id?: string;
@@ -17,15 +26,17 @@ export interface IAdmissionApplication extends Document {
   gender: string;
   parentGuardianName?: string;
   contactNumber: string;
-  whatsappNumber: string;
+  whatsappNumber?: string;
   email: string;
   residentialAddress: string;
-  city: string;
-  karateExperience: KarateExperienceLevel;
+  city?: string;
+  karateExperience: string;
   interestedProgram: string;
-  preferredLocation: string;
+  preferredLocation?: string;
+  preferredSlot?: string;
   additionalInfo?: string;
   status: AdmissionStatus;
+  statusHistory: AdmissionStatusHistoryEntry[];
   adminNotes?: string;
   notificationStatus?: {
     emailSent: boolean;
@@ -40,9 +51,10 @@ export interface IAdmissionApplication extends Document {
 export const ADMISSION_STATUSES: AdmissionStatus[] = [
   'NEW',
   'UNDER REVIEW',
-  'CONTACTED',
+  'ON HOLD',
   'APPROVED',
   'REJECTED',
+  'CONTACTED',
 ];
 
 export const KARATE_EXPERIENCE_LEVELS: KarateExperienceLevel[] = [
@@ -50,6 +62,39 @@ export const KARATE_EXPERIENCE_LEVELS: KarateExperienceLevel[] = [
   'Intermediate',
   'Advanced',
 ];
+
+const StatusHistoryEntrySchema = new Schema(
+  {
+    status: {
+      type: String,
+      enum: ADMISSION_STATUSES,
+      required: true,
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    changedBy: {
+      type: String,
+      trim: true,
+      default: 'System',
+      maxlength: 140,
+    },
+    changedByEmail: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 160,
+    },
+    note: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 500,
+    },
+  },
+  { _id: false }
+);
 
 const AdmissionApplicationSchema: Schema = new Schema(
   {
@@ -92,8 +137,8 @@ const AdmissionApplicationSchema: Schema = new Schema(
     },
     whatsappNumber: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
       maxlength: 30,
     },
     email: {
@@ -111,14 +156,15 @@ const AdmissionApplicationSchema: Schema = new Schema(
     },
     city: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
       maxlength: 100,
     },
     karateExperience: {
       type: String,
-      enum: KARATE_EXPERIENCE_LEVELS,
       required: true,
+      trim: true,
+      maxlength: 120,
     },
     interestedProgram: {
       type: String,
@@ -128,9 +174,15 @@ const AdmissionApplicationSchema: Schema = new Schema(
     },
     preferredLocation: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
       maxlength: 200,
+    },
+    preferredSlot: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 120,
     },
     additionalInfo: {
       type: String,
@@ -143,6 +195,10 @@ const AdmissionApplicationSchema: Schema = new Schema(
       enum: ADMISSION_STATUSES,
       default: 'NEW',
       index: true,
+    },
+    statusHistory: {
+      type: [StatusHistoryEntrySchema],
+      default: [],
     },
     adminNotes: {
       type: String,

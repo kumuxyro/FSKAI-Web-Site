@@ -35,12 +35,20 @@ interface AdmissionFormState {
   karateExperience: KarateExperienceLevel;
   interestedProgram: string;
   preferredLocation: string;
+  preferredSlot: string;
   additionalInfo: string;
   website: string; // hidden anti-spam honeypot
 }
 
 const EXPERIENCE_OPTIONS: KarateExperienceLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'];
+const TRAINING_SLOT_OPTIONS = [
+  'Morning Batch (06:30 AM - 08:00 AM)',
+  'Afternoon Kids Batch (04:30 PM - 05:30 PM)',
+  'Evening Cadet Batch (05:30 PM - 07:00 PM)',
+  'Night Executive Batch (07:00 PM - 08:30 PM)',
+  'Weekend Intensive Batch (Sat & Sun)',
+];
 
 export const TrialModal: React.FC = () => {
   const { isTrialModalOpen, closeTrialModal, selectedProgramForTrial } = useNavigation();
@@ -85,6 +93,7 @@ export const TrialModal: React.FC = () => {
     karateExperience: 'Beginner',
     interestedProgram: resolveDefaultProgram(selectedId),
     preferredLocation: locationOptions[0] || 'FSKAI International High Performance Center',
+    preferredSlot: '',
     additionalInfo: '',
     website: '',
   });
@@ -275,6 +284,7 @@ export const TrialModal: React.FC = () => {
         karateExperience: formData.karateExperience,
         interestedProgram: formData.interestedProgram.trim(),
         preferredLocation: formData.preferredLocation.trim(),
+        preferredSlot: formData.preferredSlot.trim(),
         additionalInfo: formData.additionalInfo.trim(),
         website: formData.website,
       });
@@ -466,6 +476,7 @@ export const TrialModal: React.FC = () => {
                 selectedProgram: formData.interestedProgram,
                 karateExperience: formData.karateExperience,
                 preferredLocation: formData.preferredLocation,
+                preferredSlot: formData.preferredSlot,
                 status: confirmation.status,
                 additionalInfo: formData.additionalInfo,
               }}
@@ -789,6 +800,27 @@ export const TrialModal: React.FC = () => {
                       </p>
                     )}
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#CCCCCC] mb-1.5 font-bold">
+                    Preferred Training Slot{' '}
+                    <span className="text-zinc-500 font-normal normal-case">(Optional)</span>
+                  </label>
+                  <select
+                    value={formData.preferredSlot}
+                    onChange={(e) => updateField('preferredSlot', e.target.value)}
+                    className={inputClass('preferredSlot')}
+                  >
+                    <option value="" className="bg-[#151517]">
+                      Select preferred batch timing
+                    </option>
+                    {TRAINING_SLOT_OPTIONS.map((slot) => (
+                      <option key={slot} value={slot} className="bg-[#151517]">
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>

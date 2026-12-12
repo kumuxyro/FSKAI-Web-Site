@@ -22,8 +22,11 @@ import {
   ShieldCheck,
   FileText,
   Printer,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { PrintableAdmissionReceipt } from './PrintableAdmissionReceipt';
+import { submitAdmissionApplicationApi, AdmissionStatus } from '../../services/api';
 
 const ADMISSION_PROGRAM_LABELS: Record<string, string> = {
   'kids-program': 'Kids Program (Ages 5-10)',
@@ -55,8 +58,11 @@ interface AdmissionFormProps {
 export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }) => {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [referenceId, setReferenceId] = useState('');
   const [submittedAt, setSubmittedAt] = useState('');
+  const [submittedStatus, setSubmittedStatus] = useState<AdmissionStatus>('NEW');
 
   const [formData, setFormData] = useState<AdmissionFormData>({
     fullName: '',
@@ -110,13 +116,44 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validateStep(3)) {
-      const generatedRef = `FSKAI-${Math.floor(100000 + Math.random() * 900000)}`;
-      setReferenceId(generatedRef);
-      setSubmittedAt(new Date().toISOString());
-      setSubmitted(true);
+    if (isSubmitting) return;
+    if (!validateStep(3)) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const programLabel = ADMISSION_PROGRAM_LABELS[formData.program] || formData.program;
+      const response = await submitAdmissionApplicationApi({
+        studentFullName: formData.fullName.trim(),
+        dateOfBirth: formData.dob.trim(),
+        gender: formData.gender,
+        parentGuardianName: formData.guardianName.trim(),
+        contactNumber: formData.phone.trim(),
+        email: formData.email.trim().toLowerCase(),
+        residentialAddress: formData.address.trim(),
+        karateExperience: formData.experienceLevel,
+        interestedProgram: programLabel,
+        preferredSlot: formData.preferredTime,
+        additionalInfo: formData.message.trim(),
+      });
+
+      if (response.success && response.applicationId) {
+        setReferenceId(response.applicationId);
+        setSubmittedAt(response.submittedAt || new Date().toISOString());
+        setSubmittedStatus(response.status || 'NEW');
+        setSubmitted(true);
+      } else {
+        setSubmitError('Unexpected server response. Please try again.');
+      }
+    } catch (err: any) {
+      setSubmitError(
+        err?.message || 'Unable to submit your admission application right now. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -132,7 +169,10 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
 
   const handleReset = () => {
     setSubmitted(false);
+    setSubmitError(null);
+    setReferenceId('');
     setSubmittedAt('');
+    setSubmittedStatus('NEW');
     setCurrentStep(1);
     setFormData({
       fullName: '',
@@ -216,7 +256,9 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                   </div>
                   <div className="flex justify-between border-b border-[#2A2A2A] pb-2">
                     <span className="text-[#B3B3B3]">Selected Program:</span>
-                    <span className="text-white uppercase font-bold">{formData.program}</span>
+                    <span className="text-white uppercase font-bold">
+                      {ADMISSION_PROGRAM_LABELS[formData.program] || formData.program}
+                    </span>
                   </div>
                   <div className="flex justify-between border-b border-[#2A2A2A] pb-2">
                     <span className="text-[#B3B3B3]">Preferred Slot:</span>
@@ -224,7 +266,7 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                   </div>
                   <div className="flex justify-between">
                     <span className="text-[#B3B3B3]">Status:</span>
-                    <span className="text-emerald-400 font-extrabold uppercase">Pending Orientation Verification</span>
+                    <span className="text-emerald-400 font-extrabold uppercase">{submittedStatus}</span>
                   </div>
                 </div>
 
@@ -261,7 +303,7 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                     selectedProgram: ADMISSION_PROGRAM_LABELS[formData.program] || formData.program,
                     karateExperience: formData.experienceLevel,
                     preferredSlot: formData.preferredTime,
-                    status: 'Pending Orientation Verification',
+                    status: submittedStatus,
                     additionalInfo: formData.message,
                   }}
                 />
@@ -580,6 +622,14 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                   </motion.div>
                 )}
 
+                {/* Server Error Banner */}
+                {submitError && (
+                  <div className="mt-6 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-xs text-red-300">
+                    <AlertCircle className="w-4 h-4 text-[#E50914] shrink-0 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 {/* Form Buttons */}
                 <div className="mt-8 pt-6 border-t border-[#2A2A2A] flex items-center justify-between">
                   {currentStep > 1 ? (
@@ -587,6 +637,7 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                       type="button"
                       variant="dark"
                       size="md"
+                      disabled={isSubmitting}
                       iconLeft={<ArrowLeft className="w-4 h-4" />}
                       onClick={handlePrev}
                     >
@@ -611,10 +662,17 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                       type="submit"
                       variant="primary"
                       size="md"
-                      iconRight={<CheckCircle2 className="w-4 h-4" />}
+                      disabled={isSubmitting}
+                      iconRight={
+                        isSubmitting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" />
+                        )
+                      }
                       className="shadow-[0_0_25px_rgba(229,9,20,0.6)]"
                     >
-                      Submit Official Admission
+                      {isSubmitting ? 'Submitting Application...' : 'Submit Official Admission'}
                     </Button>
                   )}
                 </div>

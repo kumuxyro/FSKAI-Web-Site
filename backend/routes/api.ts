@@ -28,6 +28,7 @@ import {
 
 import {
   submitAdmissionApplication,
+  streamAdminAdmissions,
   getAdmissions,
   getAdmissionStats,
   getAdmissionById,
@@ -195,6 +196,7 @@ router.get('/admin/seo', getSEOSettings);
 router.put('/admin/seo', requireRole('Super Admin', 'Content Editor'), updateSEOSettings);
 
 // Admission Applications (Private Admin Only)
+router.get('/admin/admissions/stream', requireRole('Super Admin', 'Event Manager', 'Content Editor'), streamAdminAdmissions);
 router.get('/admin/admissions/stats', requireRole('Super Admin', 'Event Manager', 'Content Editor'), getAdmissionStats);
 router.get('/admin/admissions', requireRole('Super Admin', 'Event Manager', 'Content Editor'), getAdmissions);
 router.get('/admin/admissions/:id', requireRole('Super Admin', 'Event Manager', 'Content Editor'), getAdmissionById);

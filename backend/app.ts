@@ -15,6 +15,7 @@ export function initializeBackend(): Promise<void> {
       const connected = await connectMongoDB();
       if (connected) {
         await dataStore.normalizeMasterBeltRankInDb();
+        await dataStore.cleanupSeededDemoApplications();
       }
       await ensurePermanentSuperAdmin();
       await ensureMediaSeeded();

@@ -47,44 +47,11 @@ const DATA_DIR = process.env.VERCEL
   ? path.resolve('/tmp', 'fskai-data')
   : path.join(process.cwd(), 'backend', 'data');
 
-// Initial seed data
-const SEED_MEMBERS = [
-  {
-    fullName: 'Aarav Sharma',
-    email: 'aarav.sharma@example.com',
-    phone: '+91 98765 43210',
-    age: 16,
-    beltRank: 'Green Belt',
-    preferredBranch: 'Central Honbu Dojo, Chennai',
-    program: 'Shotokan Karate Advanced',
-    status: 'pending',
-    experienceYears: 2,
-    notes: 'Applying for national tournament preparation squad.',
-  },
-  {
-    fullName: 'Priya Patel',
-    email: 'priya.patel@example.com',
-    phone: '+91 98123 76543',
-    age: 22,
-    beltRank: 'Brown Belt',
-    preferredBranch: 'Central Honbu Dojo, Chennai',
-    program: 'Kumite Competition Squad',
-    status: 'approved',
-    experienceYears: 4,
-    notes: 'Former state medalist seeking black belt track.',
-  },
-  {
-    fullName: 'Rohan Verma',
-    email: 'rohan.v@example.com',
-    phone: '+91 97654 12389',
-    age: 10,
-    beltRank: 'White Belt',
-    preferredBranch: 'Anna Nagar Dojo',
-    program: 'Junior Champions (Ages 6-12)',
-    status: 'pending',
-    experienceYears: 0,
-    notes: 'Parent requested weekend morning sessions.',
-  },
+// Known legacy demo emails that must never be auto-seeded or shown as genuine applicants
+const LEGACY_DEMO_APPLICANT_EMAILS = [
+  'aarav.sharma@example.com',
+  'priya.patel@example.com',
+  'rohan.v@example.com',
 ];
 
 const SEED_EVENTS = [
@@ -167,7 +134,8 @@ async function ensureDataDirectory() {
   }
 
   const seeds: Record<string, any[]> = {
-    'members.json': SEED_MEMBERS,
+    'admissions.json': [],
+    'members.json': [],
     'events.json': SEED_EVENTS,
     'gallery.json': SEED_GALLERY,
     'announcements.json': SEED_ANNOUNCEMENTS,
@@ -281,9 +249,7 @@ export class JsonDataStore {
   public async seedMongoIfEmpty() {
     if (!isMongoConnected()) return;
     try {
-      if ((await Member.countDocuments()) === 0) {
-        await Member.create(SEED_MEMBERS);
-      }
+      // Never auto-seed demo applicants or admission applications into MongoDB
       if ((await Event.countDocuments()) === 0) {
         await Event.create(SEED_EVENTS);
       }
@@ -298,6 +264,24 @@ export class JsonDataStore {
       }
     } catch (err) {
       console.warn('Mongo seed notice:', err);
+    }
+  }
+
+  /**
+   * Safely remove only the 3 previously hardcoded @example.com demo records if present.
+   * Never deletes genuine student applications or members.
+   */
+  public async cleanupSeededDemoApplications() {
+    if (!isMongoConnected()) return;
+    try {
+      await (Member as any).deleteMany({
+        email: { $in: LEGACY_DEMO_APPLICANT_EMAILS },
+      });
+      await (AdmissionApplication as any).deleteMany({
+        email: { $in: LEGACY_DEMO_APPLICANT_EMAILS },
+      });
+    } catch (err) {
+      console.warn('Demo cleanup notice:', err);
     }
   }
 

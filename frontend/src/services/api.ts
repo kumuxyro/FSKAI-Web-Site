@@ -652,8 +652,22 @@ export async function clearAuditLogsApi() {
 // ==========================================
 // ADMISSION APPLICATIONS API
 // ==========================================
-export type AdmissionStatus = 'NEW' | 'UNDER REVIEW' | 'CONTACTED' | 'APPROVED' | 'REJECTED';
+export type AdmissionStatus =
+  | 'NEW'
+  | 'UNDER REVIEW'
+  | 'ON HOLD'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CONTACTED';
 export type KarateExperienceLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface AdmissionStatusHistoryEntry {
+  status: AdmissionStatus;
+  changedAt: string;
+  changedBy: string;
+  changedByEmail?: string;
+  note?: string;
+}
 
 export interface AdmissionApplicationRecord {
   id: string;
@@ -663,15 +677,17 @@ export interface AdmissionApplicationRecord {
   gender: string;
   parentGuardianName?: string;
   contactNumber: string;
-  whatsappNumber: string;
+  whatsappNumber?: string;
   email: string;
   residentialAddress: string;
-  city: string;
-  karateExperience: KarateExperienceLevel;
+  city?: string;
+  karateExperience: string;
   interestedProgram: string;
-  preferredLocation: string;
+  preferredLocation?: string;
+  preferredSlot?: string;
   additionalInfo?: string;
   status: AdmissionStatus;
+  statusHistory?: AdmissionStatusHistoryEntry[];
   adminNotes?: string;
   notificationStatus?: {
     emailSent: boolean;
@@ -689,13 +705,14 @@ export interface SubmitAdmissionPayload {
   gender: string;
   parentGuardianName?: string;
   contactNumber: string;
-  whatsappNumber: string;
+  whatsappNumber?: string;
   email: string;
   residentialAddress: string;
-  city: string;
-  karateExperience: KarateExperienceLevel;
+  city?: string;
+  karateExperience: string;
   interestedProgram: string;
-  preferredLocation: string;
+  preferredLocation?: string;
+  preferredSlot?: string;
   additionalInfo?: string;
   website?: string; // honeypot
 }
@@ -706,6 +723,7 @@ export interface SubmitAdmissionResponse {
   applicationId: string;
   submittedAt: string;
   status: AdmissionStatus;
+  application?: Partial<AdmissionApplicationRecord>;
   notification?: {
     emailSent: boolean;
     whatsappSent: boolean;
@@ -720,10 +738,27 @@ export interface AdmissionStatsResponse {
     total: number;
     new: number;
     underReview: number;
-    contacted: number;
+    onHold: number;
     approved: number;
     rejected: number;
+    contacted: number;
   };
+}
+
+export interface AdmissionQueryOptions extends ApiQueryOptions {
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: 'newest' | 'oldest';
+}
+
+export interface AdmissionRealtimeEvent {
+  event: 'connected' | 'admission:created' | 'admission:updated' | 'admission:deleted';
+  id?: string;
+  applicationId?: string;
+  status?: AdmissionStatus;
+  application?: AdmissionApplicationRecord;
+  revision?: number;
+  timestamp?: string;
 }
 
 export async function submitAdmissionApplicationApi(
@@ -743,10 +778,13 @@ export async function submitAdmissionApplicationApi(
   return json as SubmitAdmissionResponse;
 }
 
-export async function getAdmissionsApi(params: ApiQueryOptions = {}) {
+export async function getAdmissionsApi(params: AdmissionQueryOptions = {}) {
   const query = new URLSearchParams();
   if (params.search) query.append('search', params.search);
   if (params.status) query.append('status', params.status);
+  if (params.dateFrom) query.append('dateFrom', params.dateFrom);
+  if (params.dateTo) query.append('dateTo', params.dateTo);
+  if (params.sort) query.append('sort', params.sort);
   if (params.page) query.append('page', params.page.toString());
   if (params.limit) query.append('limit', params.limit.toString());
   return fetchWithAuth<PaginatedResponse<AdmissionApplicationRecord>>(
@@ -766,7 +804,7 @@ export async function getAdmissionByIdApi(id: string) {
 
 export async function updateAdmissionApi(
   id: string,
-  payload: { status?: AdmissionStatus; adminNotes?: string }
+  payload: { status?: AdmissionStatus; adminNotes?: string; statusNote?: string }
 ) {
   return fetchWithAuth<{ success: boolean; message?: string; data: AdmissionApplicationRecord }>(
     `/admin/admissions/${id}`,
@@ -781,6 +819,110 @@ export async function deleteAdmissionApi(id: string) {
   return fetchWithAuth<{ success: boolean; message?: string }>(`/admin/admissions/${id}`, {
     method: 'DELETE',
   });
+}
+
+/**
+ * Authenticated real-time Server-Sent Events subscription for Admin Admission updates.
+ * Uses Authorization: Bearer header via streaming fetch (never exposes JWT in URLs)
+ * with automatic exponential-backoff reconnect and caller sync hook.
+ */
+export function subscribeToAdmissionsStream(handlers: {
+  onEvent: (payload: AdmissionRealtimeEvent) => void;
+  onReconnect?: () => void;
+}): () => void {
+  let closed = false;
+  let hasConnectedOnce = false;
+  let retryDelayMs = 2000;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let controller: AbortController | null = null;
+
+  const connect = async () => {
+    if (closed) return;
+    const token = getAuthToken();
+    if (!token) return;
+
+    controller = new AbortController();
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/admissions/stream`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'text/event-stream',
+        },
+        signal: controller.signal,
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        return;
+      }
+      if (!response.ok || !response.body) {
+        throw new Error(`Stream connection failed (HTTP ${response.status})`);
+      }
+
+      if (hasConnectedOnce) {
+        handlers.onReconnect?.();
+      }
+      hasConnectedOnce = true;
+      retryDelayMs = 2000;
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!closed) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundaryIndex = buffer.indexOf('\n\n');
+        while (boundaryIndex !== -1) {
+          const rawFrame = buffer.slice(0, boundaryIndex);
+          buffer = buffer.slice(boundaryIndex + 2);
+
+          let eventName = 'message';
+          const dataLines: string[] = [];
+          for (const line of rawFrame.split('\n')) {
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).trim());
+            }
+          }
+
+          if (dataLines.length > 0) {
+            try {
+              const parsed = JSON.parse(dataLines.join('\n'));
+              handlers.onEvent({
+                event: (parsed.event || eventName) as AdmissionRealtimeEvent['event'],
+                ...parsed,
+              });
+            } catch {
+              // Ignore malformed heartbeat/frame
+            }
+          }
+
+          boundaryIndex = buffer.indexOf('\n\n');
+        }
+      }
+    } catch {
+      // Fall through to safe reconnect if not explicitly closed
+    }
+
+    if (!closed) {
+      reconnectTimer = setTimeout(() => {
+        retryDelayMs = Math.min(15000, retryDelayMs * 2);
+        connect();
+      }, retryDelayMs);
+    }
+  };
+
+  connect();
+
+  return () => {
+    closed = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    controller?.abort();
+  };
 }
 
 // ==========================================
