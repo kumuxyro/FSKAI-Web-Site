@@ -23,6 +23,16 @@ import {
   FileText,
   Printer,
 } from 'lucide-react';
+import { PrintableAdmissionReceipt } from './PrintableAdmissionReceipt';
+
+const ADMISSION_PROGRAM_LABELS: Record<string, string> = {
+  'kids-program': 'Kids Program (Ages 5-10)',
+  'junior-program': 'Junior Program (Ages 11-16)',
+  'adult-program': 'Adult Program (Ages 17+)',
+  'womens-defence': "Women's Self Defence",
+  'competition-team': 'Competition Team (Elite Squad)',
+  'instructor-training': 'Instructor Training (Dan Level)',
+};
 
 export interface AdmissionFormData {
   fullName: string;
@@ -46,6 +56,7 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [submitted, setSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState('');
+  const [submittedAt, setSubmittedAt] = useState('');
 
   const [formData, setFormData] = useState<AdmissionFormData>({
     fullName: '',
@@ -104,12 +115,24 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
     if (validateStep(3)) {
       const generatedRef = `FSKAI-${Math.floor(100000 + Math.random() * 900000)}`;
       setReferenceId(generatedRef);
+      setSubmittedAt(new Date().toISOString());
       setSubmitted(true);
     }
   };
 
+  const handlePrintReceipt = () => {
+    const cleanup = () => {
+      document.body.classList.remove('fskai-printing-receipt');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.classList.add('fskai-printing-receipt');
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+  };
+
   const handleReset = () => {
     setSubmitted(false);
+    setSubmittedAt('');
     setCurrentStep(1);
     setFormData({
       fullName: '',
@@ -209,12 +232,12 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                   Our admissions officer will contact you at <strong className="text-white">{formData.phone}</strong> or <strong className="text-white">{formData.email}</strong> within 24 hours to schedule your in-person orientation bow-in.
                 </p>
 
-                <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4">
+                <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4 no-print">
                   <Button
                     variant="primary"
                     size="md"
                     iconLeft={<Printer className="w-4 h-4" />}
-                    onClick={() => window.print()}
+                    onClick={handlePrintReceipt}
                   >
                     Print Application Receipt
                   </Button>
@@ -222,6 +245,26 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({ initialProgramId }
                     Submit Another Application
                   </Button>
                 </div>
+
+                <PrintableAdmissionReceipt
+                  source="page"
+                  data={{
+                    referenceId,
+                    applicationDate: submittedAt,
+                    fullName: formData.fullName,
+                    dateOfBirth: formData.dob,
+                    gender: formData.gender,
+                    parentGuardianName: formData.guardianName,
+                    contactNumber: formData.phone,
+                    email: formData.email,
+                    fullAddress: formData.address,
+                    selectedProgram: ADMISSION_PROGRAM_LABELS[formData.program] || formData.program,
+                    karateExperience: formData.experienceLevel,
+                    preferredSlot: formData.preferredTime,
+                    status: 'Pending Orientation Verification',
+                    additionalInfo: formData.message,
+                  }}
+                />
               </motion.div>
             ) : (
               <form onSubmit={handleSubmit}>

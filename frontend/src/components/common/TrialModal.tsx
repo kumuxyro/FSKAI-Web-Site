@@ -16,9 +16,11 @@ import {
   Copy,
   Check,
   Send,
+  Printer,
 } from 'lucide-react';
 import { Button } from './Button';
 import { Badge } from './Badge';
+import { PrintableAdmissionReceipt } from '../join/PrintableAdmissionReceipt';
 
 interface AdmissionFormState {
   studentFullName: string;
@@ -304,6 +306,24 @@ export const TrialModal: React.FC = () => {
     }
   };
 
+  const handlePrintReceipt = () => {
+    const cleanup = () => {
+      document.body.classList.remove('fskai-printing-receipt');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.classList.add('fskai-printing-receipt');
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+  };
+
+  const formattedFullAddress = (() => {
+    const addr = formData.residentialAddress.trim();
+    const city = formData.city.trim();
+    if (!addr) return city;
+    if (!city) return addr;
+    return addr.toLowerCase().includes(city.toLowerCase()) ? addr : `${addr}, ${city}`;
+  })();
+
   const inputClass = (field?: string) =>
     `w-full bg-[#151517] border ${
       field && fieldErrors[field]
@@ -410,14 +430,46 @@ export const TrialModal: React.FC = () => {
               </div>
             )}
 
-            <div className="pt-2 flex flex-col items-center gap-4">
-              <Button type="button" variant="primary" size="lg" onClick={handleClose}>
-                Return to FSKAI Website
-              </Button>
+            <div className="pt-2 flex flex-col items-center gap-4 no-print">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  iconLeft={<Printer className="w-4 h-4" />}
+                  onClick={handlePrintReceipt}
+                >
+                  Print Application Receipt
+                </Button>
+                <Button type="button" variant="dark" size="lg" onClick={handleClose}>
+                  Return to FSKAI Website
+                </Button>
+              </div>
               <div className="inline-flex items-center gap-2 text-[11px] text-[#E50914] uppercase tracking-widest font-extrabold">
                 <ShieldCheck className="w-4 h-4" /> Funakoshi Shotokan Karate Association International
               </div>
             </div>
+
+            <PrintableAdmissionReceipt
+              source="modal"
+              data={{
+                referenceId: confirmation.applicationId,
+                applicationDate: confirmation.submittedAt,
+                fullName: formData.studentFullName,
+                dateOfBirth: formData.dateOfBirth,
+                gender: formData.gender,
+                parentGuardianName: formData.parentGuardianName,
+                contactNumber: formData.contactNumber,
+                whatsappNumber: formData.whatsappNumber,
+                email: formData.email,
+                fullAddress: formattedFullAddress,
+                selectedProgram: formData.interestedProgram,
+                karateExperience: formData.karateExperience,
+                preferredLocation: formData.preferredLocation,
+                status: confirmation.status,
+                additionalInfo: formData.additionalInfo,
+              }}
+            />
           </div>
         ) : (
           /* PART 4: NEW ADMISSION APPLICATION FORM */

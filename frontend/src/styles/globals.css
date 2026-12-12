@@ -79,3 +79,372 @@ body {
                     linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
   background-size: 32px 32px;
 }
+
+/* ==========================================================================
+   DEDICATED PRINT STYLESHEET: FSKAI ONE-PAGE A4 ADMISSION RECEIPT
+   ========================================================================== */
+
+.fskai-print-receipt-root {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide non-receipt elements cleanly when printing via button */
+  body.fskai-printing-receipt > *:not(.fskai-print-receipt-root) {
+    display: none !important;
+  }
+
+  /* Also support direct browser Ctrl+P / Cmd+P while a receipt screen is open */
+  @supports selector(:has(*)) {
+    body:has(> .fskai-print-receipt-root) > *:not(.fskai-print-receipt-root) {
+      display: none !important;
+    }
+
+    body:has(> .fskai-print-receipt-root[data-receipt-source="modal"]) > .fskai-print-receipt-root[data-receipt-source="page"] {
+      display: none !important;
+    }
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .fskai-print-receipt-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-family: 'Plus Jakarta Sans', 'Inter', Arial, Helvetica, sans-serif !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Fits strictly inside A4 printable area (190mm x 277mm) with safety margin */
+  .fskai-receipt-sheet {
+    width: 100% !important;
+    min-height: 252mm !important;
+    max-height: 270mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    border: 1.25pt solid #1f2937 !important;
+    border-radius: 2px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .fskai-receipt-top-bar {
+    width: 100% !important;
+    height: 3.5mm !important;
+    background: #e50914 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .fskai-receipt-inner {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 7.5mm 9mm 7mm 9mm !important;
+    background: #ffffff !important;
+  }
+
+  .fskai-receipt-main {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 5.5mm !important;
+  }
+
+  /* Header */
+  .fskai-receipt-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5mm !important;
+  }
+
+  .fskai-receipt-logo-wrap {
+    width: 17mm !important;
+    height: 17mm !important;
+    flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .fskai-receipt-logo {
+    width: 17mm !important;
+    height: 17mm !important;
+    object-fit: contain !important;
+    display: block !important;
+  }
+
+  .fskai-receipt-brand {
+    flex: 1 1 auto !important;
+  }
+
+  .fskai-receipt-org-name {
+    margin: 0 !important;
+    font-size: 13pt !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.04em !important;
+    color: #0f172a !important;
+    text-transform: uppercase !important;
+  }
+
+  .fskai-receipt-doc-title {
+    margin: 1.5mm 0 0 0 !important;
+    font-size: 9.5pt !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.14em !important;
+    color: #c8102e !important;
+    text-transform: uppercase !important;
+  }
+
+  .fskai-receipt-lineage {
+    margin: 1mm 0 0 0 !important;
+    font-size: 7.5pt !important;
+    font-weight: 500 !important;
+    color: #4b5563 !important;
+    letter-spacing: 0.03em !important;
+  }
+
+  .fskai-receipt-red-divider {
+    width: 100% !important;
+    height: 1.5pt !important;
+    background: #e50914 !important;
+  }
+
+  /* Reference Summary Strip */
+  .fskai-receipt-meta-strip {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: space-between !important;
+    gap: 4mm !important;
+    padding: 3.5mm 4.5mm !important;
+    background: #f9fafb !important;
+    border: 0.75pt solid #d1d5db !important;
+    border-left: 3pt solid #e50914 !important;
+    border-radius: 2px !important;
+    break-inside: avoid !important;
+  }
+
+  .fskai-receipt-meta-item {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1mm !important;
+    min-width: 0 !important;
+  }
+
+  .fskai-receipt-meta-status {
+    align-items: flex-end !important;
+    text-align: right !important;
+  }
+
+  .fskai-receipt-meta-label {
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.08em !important;
+    color: #6b7280 !important;
+  }
+
+  .fskai-receipt-ref-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    font-size: 11.5pt !important;
+    font-weight: 800 !important;
+    color: #c8102e !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  .fskai-receipt-meta-value {
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+  }
+
+  .fskai-receipt-status-badge {
+    display: inline-block !important;
+    padding: 0.8mm 2.5mm !important;
+    font-size: 7.5pt !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    color: #065f46 !important;
+    background: #ecfdf5 !important;
+    border: 0.75pt solid #6ee7b7 !important;
+    border-radius: 2px !important;
+  }
+
+  /* Data Sections */
+  .fskai-receipt-section {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .fskai-receipt-section-heading {
+    margin: 0 0 2.5mm 0 !important;
+    padding-bottom: 1.2mm !important;
+    font-size: 8.5pt !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.1em !important;
+    color: #111827 !important;
+    border-bottom: 0.75pt solid #d1d5db !important;
+  }
+
+  .fskai-receipt-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 6mm !important;
+    row-gap: 2.5mm !important;
+  }
+
+  .fskai-receipt-field {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.6mm !important;
+    padding: 1.8mm 0 !important;
+    border-bottom: 0.5pt solid #e5e7eb !important;
+    min-width: 0 !important;
+  }
+
+  .fskai-receipt-field-full {
+    grid-column: 1 / -1 !important;
+  }
+
+  .fskai-receipt-field-label {
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.07em !important;
+    color: #6b7280 !important;
+    line-height: 1.2 !important;
+  }
+
+  .fskai-receipt-field-value {
+    font-size: 9.2pt !important;
+    font-weight: 600 !important;
+    color: #111827 !important;
+    line-height: 1.35 !important;
+    word-break: break-word !important;
+  }
+
+  .fskai-receipt-notes {
+    font-weight: 500 !important;
+    color: #374151 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 3 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+  }
+
+  /* Official Acknowledgement Box */
+  .fskai-receipt-ack-box {
+    margin-top: 1mm !important;
+    padding: 3.5mm 4.5mm !important;
+    background: #fafafa !important;
+    border: 0.75pt solid #d4d4d8 !important;
+    border-radius: 2px !important;
+    break-inside: avoid !important;
+  }
+
+  .fskai-receipt-ack-title {
+    margin: 0 0 1mm 0 !important;
+    font-size: 7.5pt !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    color: #c8102e !important;
+  }
+
+  .fskai-receipt-ack-text {
+    margin: 0 !important;
+    font-size: 8.2pt !important;
+    line-height: 1.45 !important;
+    color: #374151 !important;
+  }
+
+  /* Footer */
+  .fskai-receipt-footer {
+    margin-top: 5mm !important;
+    flex-shrink: 0 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .fskai-receipt-footer-divider {
+    width: 100% !important;
+    height: 0.75pt !important;
+    background: #d1d5db !important;
+    border-top: 1pt solid #e50914 !important;
+    margin-bottom: 3mm !important;
+  }
+
+  .fskai-receipt-footer-grid {
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: space-between !important;
+    gap: 6mm !important;
+  }
+
+  .fskai-receipt-footer-org {
+    margin: 0 !important;
+    font-size: 7.5pt !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.05em !important;
+    color: #0f172a !important;
+  }
+
+  .fskai-receipt-footer-sub {
+    margin: 0.8mm 0 0 0 !important;
+    font-size: 7.2pt !important;
+    color: #4b5563 !important;
+  }
+
+  .fskai-receipt-footer-contact {
+    text-align: right !important;
+    font-size: 7.2pt !important;
+    line-height: 1.4 !important;
+    color: #4b5563 !important;
+  }
+
+  .fskai-receipt-footer-contact p {
+    margin: 0 !important;
+  }
+}
+
