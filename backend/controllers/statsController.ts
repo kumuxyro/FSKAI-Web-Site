@@ -1,17 +1,12 @@
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
-import { isMongoConnected } from '../config/mongodb.js';
+import { getMongoStatus } from '../config/mongodb.js';
+import { getAdmissionStatsSummary } from './admissionsController.js';
 
 export const getDashboardStats = async (_req: Request, res: Response) => {
   try {
     const [
-      totalAdmissions,
-      newAdmissions,
-      underReviewAdmissions,
-      onHoldAdmissions,
-      approvedAdmissions,
-      rejectedAdmissions,
-      contactedAdmissions,
+      admissionSummary,
       totalMembers,
       pendingMembers,
       approvedMembers,
@@ -22,17 +17,10 @@ export const getDashboardStats = async (_req: Request, res: Response) => {
       publishedAnnouncements,
       totalContacts,
       newContacts,
-      recentAdmissions,
       recentApplications,
       recentContacts,
     ] = await Promise.all([
-      dataStore.count('admissions.json'),
-      dataStore.count('admissions.json', 'NEW'),
-      dataStore.count('admissions.json', 'UNDER REVIEW'),
-      dataStore.count('admissions.json', 'ON HOLD'),
-      dataStore.count('admissions.json', 'APPROVED'),
-      dataStore.count('admissions.json', 'REJECTED'),
-      dataStore.count('admissions.json', 'CONTACTED'),
+      getAdmissionStatsSummary(6),
       dataStore.count('members.json'),
       dataStore.count('members.json', 'pending'),
       dataStore.count('members.json', 'approved'),
@@ -43,24 +31,18 @@ export const getDashboardStats = async (_req: Request, res: Response) => {
       dataStore.count('announcements.json', 'published'),
       dataStore.count('contacts.json'),
       dataStore.count('contacts.json', 'new'),
-      dataStore.find('admissions.json', { limit: 6, sortBy: 'submittedAt', sortOrder: 'desc' }),
       dataStore.find('members.json', { limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
       dataStore.find('contacts.json', { limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
     ]);
 
+    const mongo = getMongoStatus();
+
     return res.status(200).json({
       success: true,
-      database: isMongoConnected() ? 'mongodb' : 'fallback',
+      database: mongo.mode,
+      databaseReason: mongo.reason,
       stats: {
-        admissions: {
-          total: totalAdmissions,
-          new: newAdmissions,
-          underReview: underReviewAdmissions,
-          onHold: onHoldAdmissions,
-          approved: approvedAdmissions,
-          rejected: rejectedAdmissions,
-          contacted: contactedAdmissions,
-        },
+        admissions: admissionSummary.stats,
         members: {
           total: totalMembers,
           pending: pendingMembers,
@@ -82,7 +64,7 @@ export const getDashboardStats = async (_req: Request, res: Response) => {
           new: newContacts,
         },
       },
-      recentAdmissions: recentAdmissions.data,
+      recentAdmissions: admissionSummary.recentAdmissions,
       recentApplications: recentApplications.data,
       recentContacts: recentContacts.data,
     });

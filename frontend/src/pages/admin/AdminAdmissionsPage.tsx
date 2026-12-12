@@ -127,6 +127,8 @@ export const AdminAdmissionsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [databaseMode, setDatabaseMode] = useState<'mongodb' | 'fallback' | null>(null);
+  const [databaseReason, setDatabaseReason] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -149,6 +151,24 @@ export const AdminAdmissionsPage: React.FC = () => {
   const selectedAppIdRef = useRef<string | null>(null);
   selectedAppIdRef.current = selectedApp?.id || null;
 
+  const latestFetchRef = useRef<(options?: { silent?: boolean }) => Promise<void>>(async () => {});
+  const latestFiltersRef = useRef({
+    page,
+    sortOrder,
+    appliedSearch,
+    dateFrom,
+    dateTo,
+    statusFilter,
+  });
+  latestFiltersRef.current = {
+    page,
+    sortOrder,
+    appliedSearch,
+    dateFrom,
+    dateTo,
+    statusFilter,
+  };
+
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
@@ -163,6 +183,18 @@ export const AdminAdmissionsPage: React.FC = () => {
     };
   }, []);
 
+  // Debounce search input so typing updates results cleanly and resets pagination
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === appliedSearch) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setAppliedSearch(trimmed);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, appliedSearch]);
+
+  // Single atomic fetch: list, total, pagination, and stats come from the exact same DB query
   const fetchAll = useCallback(
     async (options?: { silent?: boolean }) => {
       if (!options?.silent) {
@@ -170,25 +202,38 @@ export const AdminAdmissionsPage: React.FC = () => {
       }
       setError(null);
       try {
-        const [listRes, statsRes] = await Promise.all([
-          getAdmissionsApi({
-            search: appliedSearch || undefined,
-            status: statusFilter === 'ALL' ? undefined : statusFilter,
-            dateFrom: dateFrom || undefined,
-            dateTo: dateTo || undefined,
-            sort: sortOrder,
-            page,
-            limit: 10,
-          }),
-          getAdmissionStatsApi(),
-        ]);
+        const listRes = await getAdmissionsApi({
+          search: appliedSearch || undefined,
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
+          sort: sortOrder,
+          page,
+          limit: 10,
+        });
 
-        const fetchedList = listRes.data || [];
+        const fetchedList = Array.isArray(listRes.data) ? listRes.data : [];
         setApplications(fetchedList);
-        setTotal(listRes.total || 0);
-        setTotalPages(listRes.totalPages || 1);
-        if (statsRes?.stats) {
-          setStats(statsRes.stats);
+        setTotal(typeof listRes.total === 'number' ? listRes.total : fetchedList.length);
+        setTotalPages(Math.max(1, listRes.totalPages || 1));
+
+        if (typeof listRes.page === 'number' && listRes.page !== page) {
+          setPage(listRes.page);
+        }
+
+        if (listRes.database) {
+          setDatabaseMode(listRes.database);
+          setDatabaseReason(listRes.databaseReason || null);
+        }
+
+        if (listRes.stats) {
+          setStats(listRes.stats);
+        } else {
+          // Compatibility fallback if stats were not embedded
+          const statsRes = await getAdmissionStatsApi();
+          if (statsRes?.stats) {
+            setStats(statsRes.stats);
+          }
         }
 
         // Keep open detail modal synchronized if the viewed record was updated
@@ -199,9 +244,7 @@ export const AdminAdmissionsPage: React.FC = () => {
           }
         }
       } catch (err: any) {
-        if (!options?.silent) {
-          setError(err?.message || 'Failed to load admission applications.');
-        }
+        setError(err?.message || 'Failed to load admission applications from the database.');
       } finally {
         if (!options?.silent) {
           setLoading(false);
@@ -211,16 +254,27 @@ export const AdminAdmissionsPage: React.FC = () => {
     [appliedSearch, statusFilter, dateFrom, dateTo, sortOrder, page]
   );
 
+  latestFetchRef.current = fetchAll;
+
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
 
-  // Real-time authenticated SSE subscription with safe reconnect & resync
+  // Stable real-time subscription (connects once on mount; never thrashes on filter clicks)
   useEffect(() => {
     const unsubscribe = subscribeToAdmissionsStream({
       onEvent: (payload) => {
+        const current = latestFiltersRef.current;
         if (payload.event === 'admission:created') {
-          if (payload.application && page === 1 && sortOrder === 'newest' && !appliedSearch && !dateFrom && !dateTo && (statusFilter === 'ALL' || statusFilter === 'NEW')) {
+          if (
+            payload.application &&
+            current.page === 1 &&
+            current.sortOrder === 'newest' &&
+            !current.appliedSearch &&
+            !current.dateFrom &&
+            !current.dateTo &&
+            (current.statusFilter === 'ALL' || current.statusFilter === 'NEW')
+          ) {
             setApplications((prev) => {
               const exists = prev.some(
                 (item) =>
@@ -235,18 +289,24 @@ export const AdminAdmissionsPage: React.FC = () => {
             'success',
             `New admission application received: ${payload.applicationId || 'FSKAI'}`
           );
-          fetchAll({ silent: true });
+          latestFetchRef.current({ silent: true });
         } else if (payload.event === 'admission:updated') {
           if (payload.application) {
-            setApplications((prev) =>
-              prev.map((a) => (a.id === payload.application!.id ? payload.application! : a))
-            );
+            setApplications((prev) => {
+              if (
+                current.statusFilter !== 'ALL' &&
+                payload.application!.status !== current.statusFilter
+              ) {
+                return prev.filter((a) => a.id !== payload.application!.id);
+              }
+              return prev.map((a) => (a.id === payload.application!.id ? payload.application! : a));
+            });
             if (selectedAppIdRef.current === payload.application.id) {
               setSelectedApp(payload.application);
               setEditStatus(payload.application.status);
             }
           }
-          fetchAll({ silent: true });
+          latestFetchRef.current({ silent: true });
         } else if (payload.event === 'admission:deleted') {
           if (payload.id) {
             setApplications((prev) => prev.filter((a) => a.id !== payload.id));
@@ -254,26 +314,34 @@ export const AdminAdmissionsPage: React.FC = () => {
               setSelectedApp(null);
             }
           }
-          fetchAll({ silent: true });
+          latestFetchRef.current({ silent: true });
         }
       },
       onReconnect: () => {
-        fetchAll({ silent: true });
+        latestFetchRef.current({ silent: true });
+      },
+      onPollSync: () => {
+        latestFetchRef.current({ silent: true });
       },
     });
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchAll({ silent: true });
+        latestFetchRef.current({ silent: true });
       }
     };
+    const handleFocus = () => {
+      latestFetchRef.current({ silent: true });
+    };
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
     };
-  }, [fetchAll, page, sortOrder, appliedSearch, dateFrom, dateTo, statusFilter, showToast]);
+  }, [showToast]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,7 +360,7 @@ export const AdminAdmissionsPage: React.FC = () => {
   };
 
   const hasActiveFilters = Boolean(
-    appliedSearch || statusFilter !== 'ALL' || dateFrom || dateTo || sortOrder !== 'newest'
+    appliedSearch || statusFilter !== 'ALL' || dateFrom || dateTo
   );
 
   const openDetailModal = async (app: AdmissionApplicationRecord) => {
@@ -330,12 +398,20 @@ export const AdminAdmissionsPage: React.FC = () => {
       }
       const res = await updateAdmissionApi(app.id, payload);
       if (res?.data) {
-        setApplications((prev) => prev.map((a) => (a.id === app.id ? res.data : a)));
+        setApplications((prev) => {
+          if (statusFilter !== 'ALL' && res.data.status !== statusFilter) {
+            return prev.filter((a) => a.id !== app.id);
+          }
+          return prev.map((a) => (a.id === app.id ? res.data : a));
+        });
         if (selectedAppIdRef.current === app.id) {
           setSelectedApp(res.data);
           setEditStatus(res.data.status);
           setEditNotes(res.data.adminNotes || '');
         }
+      }
+      if (res?.stats) {
+        setStats(res.stats);
       }
       showToast('success', `${app.applicationId} updated to ${newStatus}.`);
       fetchAll({ silent: true });
@@ -411,7 +487,15 @@ export const AdminAdmissionsPage: React.FC = () => {
         setSelectedApp(res.data);
         setEditStatus(res.data.status);
         setEditNotes(res.data.adminNotes || '');
-        setApplications((prev) => prev.map((a) => (a.id === selectedApp.id ? res.data : a)));
+        setApplications((prev) => {
+          if (statusFilter !== 'ALL' && res.data.status !== statusFilter) {
+            return prev.filter((a) => a.id !== selectedApp.id);
+          }
+          return prev.map((a) => (a.id === selectedApp.id ? res.data : a));
+        });
+      }
+      if (res?.stats) {
+        setStats(res.stats);
       }
       showToast('success', `Saved updates for ${selectedApp.applicationId}.`);
       fetchAll({ silent: true });
@@ -426,9 +510,12 @@ export const AdminAdmissionsPage: React.FC = () => {
     if (!deleteTarget || !isSuperAdmin) return;
     setDeleting(true);
     try {
-      await deleteAdmissionApi(deleteTarget.id);
+      const res = await deleteAdmissionApi(deleteTarget.id);
       if (selectedApp?.id === deleteTarget.id) {
         setSelectedApp(null);
+      }
+      if (res?.stats) {
+        setStats(res.stats);
       }
       showToast('success', `Deleted application ${deleteTarget.applicationId}.`);
       setDeleteTarget(null);
@@ -672,171 +759,344 @@ export const AdminAdmissionsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Status Filter Pills */}
+        {/* Status Filter Tabs with Exact Counts */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
-          {FILTER_OPTIONS.map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => {
-                setStatusFilter(st);
-                setPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                statusFilter === st
-                  ? 'bg-[#E50914] text-white shadow-md shadow-red-600/20'
-                  : 'bg-zinc-800/80 text-zinc-400 hover:text-white'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+          {FILTER_OPTIONS.map((st) => {
+            const tabCount =
+              st === 'ALL'
+                ? stats.total
+                : st === 'NEW'
+                ? stats.new
+                : st === 'UNDER REVIEW'
+                ? stats.underReview
+                : st === 'ON HOLD'
+                ? stats.onHold
+                : st === 'APPROVED'
+                ? stats.approved
+                : st === 'REJECTED'
+                ? stats.rejected
+                : stats.contacted;
+
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-[#E50914] text-white shadow-md shadow-red-600/20'
+                    : 'bg-zinc-800/80 text-zinc-400 hover:text-white'
+                }`}
+              >
+                <span>{st}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                    statusFilter === st ? 'bg-black/25 text-white' : 'bg-black/30 text-zinc-300'
+                  }`}
+                >
+                  {tabCount}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Error State */}
-      {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-3 text-red-400 text-xs">
-          <ShieldAlert className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
+      {/* Admin Notice if MongoDB Atlas is not connected */}
+      {databaseMode === 'fallback' && (
+        <div className="p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-xl flex items-start gap-3 text-amber-300 text-xs">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold">MongoDB Atlas is not connected ({databaseReason || 'fallback'}).</p>
+            <p className="text-[11px] text-amber-200/80 mt-0.5">
+              For permanent cross-instance production storage on Vercel, verify MONGODB_URI in
+              Production environment variables and allow access in MongoDB Atlas Network Access.
+            </p>
+          </div>
         </div>
       )}
 
-      {/* Applications Table */}
+      {/* Non-blocking error notice when stale records remain visible */}
+      {error && applications.length > 0 && (
+        <div className="p-4 bg-red-500/10 border border-red-500/25 rounded-xl flex flex-wrap items-center justify-between gap-3 text-red-400 text-xs">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-5 h-5 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchAll()}
+            className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 font-bold cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Applications Table & Responsive Mobile Cards */}
       <div className="bg-[#0D0D10] border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
         {loading ? (
-          <div className="p-14 text-center text-zinc-500 text-xs flex flex-col items-center gap-3">
+          <div className="p-14 text-center text-zinc-400 text-xs flex flex-col items-center gap-3">
             <RefreshCw className="w-6 h-6 animate-spin text-[#E50914]" />
-            Loading admission applications...
+            <p className="font-semibold text-zinc-300">Loading admission applications...</p>
+          </div>
+        ) : error && applications.length === 0 ? (
+          <div className="p-14 text-center text-xs space-y-3">
+            <ShieldAlert className="w-9 h-9 mx-auto text-red-400" />
+            <p className="font-bold text-red-300 text-sm">
+              Unable to load admission applications
+            </p>
+            <p className="text-[11px] text-zinc-400 max-w-md mx-auto">{error}</p>
+            <button
+              type="button"
+              onClick={() => fetchAll()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E50914] hover:bg-red-500 text-white font-bold text-xs transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Retry Fetch
+            </button>
           </div>
         ) : applications.length === 0 ? (
-          <div className="p-14 text-center text-zinc-500 text-xs space-y-2">
+          <div className="p-14 text-center text-zinc-500 text-xs space-y-3">
             <ClipboardList className="w-9 h-9 mx-auto text-zinc-600" />
             <p className="font-bold text-zinc-200 text-sm">
-              {hasActiveFilters
+              {stats.total > 0 && hasActiveFilters
                 ? 'No matching admission applications found.'
                 : 'No admission applications received yet.'}
             </p>
             <p className="text-[11px] text-zinc-500 max-w-md mx-auto">
-              {hasActiveFilters
+              {stats.total > 0 && hasActiveFilters
                 ? 'Try clearing your search term, date range, or status filter.'
                 : 'Genuine applications submitted through the public JOIN ASSOCIATION admission form will appear here automatically.'}
             </p>
+            {stats.total > 0 && hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition-colors cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-900/90 text-zinc-400 font-bold uppercase tracking-wider text-[10px] border-b border-white/10">
-                <tr>
-                  <th className="p-4">Reference ID</th>
-                  <th className="p-4">Student</th>
-                  <th className="p-4">Contact &amp; Email</th>
-                  <th className="p-4">Program, Location &amp; Slot</th>
-                  <th className="p-4">Submitted</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {applications.map((app) => (
-                  <tr
-                    key={app.id}
-                    className="hover:bg-white/[0.025] transition-colors cursor-pointer"
-                    onClick={() => openDetailModal(app)}
-                  >
-                    <td className="p-4">
-                      <span className="font-mono font-bold text-[#E50914] bg-[#E50914]/10 border border-[#E50914]/20 px-2.5 py-1 rounded-md whitespace-nowrap">
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[960px]">
+                <thead className="bg-zinc-900/90 text-zinc-400 font-bold uppercase tracking-wider text-[10px] border-b border-white/10">
+                  <tr>
+                    <th className="p-4">Reference ID</th>
+                    <th className="p-4">Student Name</th>
+                    <th className="p-4">Contact &amp; Email</th>
+                    <th className="p-4">Program &amp; Location</th>
+                    <th className="p-4">Submission Date</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {applications.map((app) => (
+                    <tr
+                      key={app.id}
+                      className="hover:bg-white/[0.025] transition-colors cursor-pointer"
+                      onClick={() => openDetailModal(app)}
+                    >
+                      <td className="p-4 align-top">
+                        <span className="inline-block font-mono font-bold text-[#E50914] bg-[#E50914]/10 border border-[#E50914]/20 px-2.5 py-1 rounded-md whitespace-nowrap">
+                          {app.applicationId}
+                        </span>
+                      </td>
+                      <td className="p-4 align-top">
+                        <div className="font-bold text-white text-sm">{app.studentFullName}</div>
+                        <div className="text-[11px] text-zinc-400 mt-0.5">
+                          {[app.karateExperience, app.gender, app.city].filter(Boolean).join(' • ') ||
+                            'Applicant'}
+                        </div>
+                      </td>
+                      <td className="p-4 align-top space-y-0.5">
+                        <div className="text-zinc-200 font-medium whitespace-nowrap">
+                          {app.contactNumber || '—'}
+                        </div>
+                        {app.whatsappNumber && (
+                          <div className="text-zinc-400 text-[11px] whitespace-nowrap">
+                            WA: {app.whatsappNumber}
+                          </div>
+                        )}
+                        <div className="text-zinc-400 text-[11px] break-all max-w-[220px]">
+                          {app.email || '—'}
+                        </div>
+                      </td>
+                      <td className="p-4 align-top space-y-0.5">
+                        <div className="font-semibold text-zinc-200">
+                          {app.interestedProgram || '—'}
+                        </div>
+                        <div className="text-zinc-400 text-[11px]">
+                          {app.preferredLocation || 'Not specified'}
+                        </div>
+                        {app.preferredSlot && (
+                          <div className="text-zinc-500 text-[11px]">{app.preferredSlot}</div>
+                        )}
+                      </td>
+                      <td className="p-4 align-top text-zinc-400 whitespace-nowrap">
+                        {formatDateTime(app.submittedAt || app.createdAt)}
+                      </td>
+                      <td className="p-4 align-top" onClick={(e) => e.stopPropagation()}>
+                        {canModify ? (
+                          <select
+                            value={app.status}
+                            disabled={updatingId === app.id}
+                            onChange={(e) =>
+                              requestStatusChange(app, e.target.value as AdmissionStatus)
+                            }
+                            aria-label={`Change status for ${app.studentFullName}`}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border focus:outline-none cursor-pointer bg-[#121215] disabled:opacity-50 ${getStatusBadgeClasses(
+                              app.status
+                            )}`}
+                          >
+                            {STATUS_OPTIONS.map((st) => (
+                              <option key={st} value={st} className="bg-[#121215] text-white">
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span
+                            className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadgeClasses(
+                              app.status
+                            )}`}
+                          >
+                            {app.status}
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className="p-4 align-top text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(app)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-white bg-zinc-800 hover:bg-[#E50914] border border-white/10 hover:border-[#E50914] rounded-lg transition-colors cursor-pointer"
+                            title="View Full Application & History"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> View Details
+                          </button>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(app)}
+                              className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                              title="Delete Application"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Responsive Cards */}
+            <div className="md:hidden divide-y divide-white/10">
+              {applications.map((app) => (
+                <div key={app.id} className="p-4 space-y-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <span className="inline-block font-mono text-[11px] font-bold text-[#E50914] bg-[#E50914]/10 border border-[#E50914]/20 px-2 py-0.5 rounded-md">
                         {app.applicationId}
                       </span>
-                    </td>
-                    <td className="p-4">
-                      <div className="font-bold text-white text-sm">{app.studentFullName}</div>
-                      <div className="text-[11px] text-zinc-400">
-                        {[app.karateExperience, app.gender, app.city].filter(Boolean).join(' • ')}
+                      <div className="font-bold text-white text-sm truncate">
+                        {app.studentFullName}
                       </div>
-                    </td>
-                    <td className="p-4 space-y-0.5">
-                      <div className="text-zinc-200 font-medium">{app.contactNumber}</div>
-                      {app.whatsappNumber && (
-                        <div className="text-zinc-400 text-[11px]">WA: {app.whatsappNumber}</div>
-                      )}
-                      <div className="text-zinc-500 text-[11px] truncate max-w-[190px]">
-                        {app.email}
-                      </div>
-                    </td>
-                    <td className="p-4 space-y-0.5">
-                      <div className="font-semibold text-zinc-200">{app.interestedProgram}</div>
-                      {app.preferredLocation && (
-                        <div className="text-zinc-400 text-[11px] truncate max-w-[210px]">
-                          {app.preferredLocation}
-                        </div>
-                      )}
-                      {app.preferredSlot && (
-                        <div className="text-zinc-500 text-[11px] truncate max-w-[210px]">
-                          {app.preferredSlot}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-4 text-zinc-400 whitespace-nowrap">
-                      {formatDateTime(app.submittedAt || app.createdAt)}
-                    </td>
-                    <td className="p-4" onClick={(e) => e.stopPropagation()}>
-                      {canModify ? (
-                        <select
-                          value={app.status}
-                          disabled={updatingId === app.id}
-                          onChange={(e) =>
-                            requestStatusChange(app, e.target.value as AdmissionStatus)
-                          }
-                          aria-label={`Change status for ${app.studentFullName}`}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border focus:outline-none cursor-pointer bg-[#121215] disabled:opacity-50 ${getStatusBadgeClasses(
-                            app.status
-                          )}`}
-                        >
-                          {STATUS_OPTIONS.map((st) => (
-                            <option key={st} value={st} className="bg-[#121215] text-white">
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span
-                          className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadgeClasses(
-                            app.status
-                          )}`}
-                        >
-                          {app.status}
-                        </span>
-                      )}
-                    </td>
-                    <td
-                      className="p-4 text-right whitespace-nowrap space-x-1"
-                      onClick={(e) => e.stopPropagation()}
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold border ${getStatusBadgeClasses(
+                        app.status
+                      )}`}
                     >
+                      {app.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-1.5 text-[11px] text-zinc-300 bg-white/[0.02] p-3 rounded-xl border border-white/5">
+                    <div>
+                      <span className="text-zinc-500">Phone: </span>
+                      <span className="font-medium text-white">{app.contactNumber || '—'}</span>
+                    </div>
+                    <div className="break-all">
+                      <span className="text-zinc-500">Email: </span>
+                      <span>{app.email || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500">Program: </span>
+                      <span className="font-semibold text-white">
+                        {app.interestedProgram || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500">Location: </span>
+                      <span>{app.preferredLocation || 'Not specified'}</span>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500">Submitted: </span>
+                      <span className="text-zinc-400">
+                        {formatDateTime(app.submittedAt || app.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {canModify && (
+                      <select
+                        value={app.status}
+                        disabled={updatingId === app.id}
+                        onChange={(e) =>
+                          requestStatusChange(app, e.target.value as AdmissionStatus)
+                        }
+                        aria-label={`Change status for ${app.studentFullName}`}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border focus:outline-none bg-[#121215] disabled:opacity-50 ${getStatusBadgeClasses(
+                          app.status
+                        )}`}
+                      >
+                        {STATUS_OPTIONS.map((st) => (
+                          <option key={st} value={st} className="bg-[#121215] text-white">
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <div className="flex items-center gap-1.5 ml-auto">
                       <button
                         type="button"
                         onClick={() => openDetailModal(app)}
-                        className="p-2 text-zinc-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-                        title="View Full Application & History"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#E50914] hover:bg-red-500 text-white cursor-pointer"
                       >
-                        <Eye className="w-4 h-4" />
+                        <Eye className="w-3.5 h-3.5" /> View Details
                       </button>
                       {isSuperAdmin && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(app)}
-                          className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg cursor-pointer"
                           title="Delete Application"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Pagination */}
@@ -954,7 +1214,7 @@ export const AdminAdmissionsPage: React.FC = () => {
                       onClick={() => requestStatusChange(selectedApp, 'ON HOLD', editNotes)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 disabled:opacity-40 cursor-pointer transition-colors"
                     >
-                      <PauseCircle className="w-3.5 h-3.5" /> Hold
+                      <PauseCircle className="w-3.5 h-3.5" /> Put On Hold
                     </button>
                     <button
                       type="button"
@@ -962,7 +1222,7 @@ export const AdminAdmissionsPage: React.FC = () => {
                       onClick={() => requestStatusChange(selectedApp, 'UNDER REVIEW', editNotes)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 disabled:opacity-40 cursor-pointer transition-colors"
                     >
-                      <FileSearch className="w-3.5 h-3.5" /> Review
+                      <FileSearch className="w-3.5 h-3.5" /> Mark Under Review
                     </button>
                     <button
                       type="button"
@@ -970,7 +1230,7 @@ export const AdminAdmissionsPage: React.FC = () => {
                       onClick={() => requestStatusChange(selectedApp, 'CONTACTED', editNotes)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 disabled:opacity-40 cursor-pointer transition-colors"
                     >
-                      <PhoneCall className="w-3.5 h-3.5" /> Contacted
+                      <PhoneCall className="w-3.5 h-3.5" /> Mark Contacted
                     </button>
                   </div>
                 </div>
@@ -985,14 +1245,21 @@ export const AdminAdmissionsPage: React.FC = () => {
                   <div className="space-y-1.5">
                     <p className="text-zinc-400">
                       Full Name:{' '}
-                      <span className="text-white font-semibold">{selectedApp.studentFullName}</span>
+                      <span className="text-white font-semibold">
+                        {selectedApp.studentFullName || 'Not provided'}
+                      </span>
                     </p>
                     <p className="text-zinc-400">
                       Date of Birth:{' '}
-                      <span className="text-white font-semibold">{selectedApp.dateOfBirth}</span>
+                      <span className="text-white font-semibold">
+                        {selectedApp.dateOfBirth || 'Not provided'}
+                      </span>
                     </p>
                     <p className="text-zinc-400">
-                      Gender: <span className="text-white font-semibold">{selectedApp.gender}</span>
+                      Gender:{' '}
+                      <span className="text-white font-semibold">
+                        {selectedApp.gender || 'Not provided'}
+                      </span>
                     </p>
                     <p className="text-zinc-400">
                       Parent / Guardian:{' '}
@@ -1011,7 +1278,9 @@ export const AdminAdmissionsPage: React.FC = () => {
                     <p className="text-zinc-400 flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5 text-zinc-500" />
                       Contact:{' '}
-                      <span className="text-white font-semibold">{selectedApp.contactNumber}</span>
+                      <span className="text-white font-semibold">
+                        {selectedApp.contactNumber || 'Not provided'}
+                      </span>
                     </p>
                     <p className="text-zinc-400 flex items-center gap-1.5">
                       <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
@@ -1022,7 +1291,10 @@ export const AdminAdmissionsPage: React.FC = () => {
                     </p>
                     <p className="text-zinc-400 flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-zinc-500" />
-                      Email: <span className="text-white font-semibold">{selectedApp.email}</span>
+                      Email:{' '}
+                      <span className="text-white font-semibold break-all">
+                        {selectedApp.email || 'Not provided'}
+                      </span>
                     </p>
                     {selectedApp.city && (
                       <p className="text-zinc-400 flex items-center gap-1.5">
@@ -1038,13 +1310,16 @@ export const AdminAdmissionsPage: React.FC = () => {
                     Residential Address
                   </p>
                   <p className="text-zinc-200 leading-relaxed">
-                    {selectedApp.residentialAddress}
-                    {selectedApp.city &&
-                    !selectedApp.residentialAddress
-                      .toLowerCase()
-                      .includes(selectedApp.city.toLowerCase())
-                      ? `, ${selectedApp.city}`
-                      : ''}
+                    {selectedApp.residentialAddress
+                      ? `${selectedApp.residentialAddress}${
+                          selectedApp.city &&
+                          !selectedApp.residentialAddress
+                            .toLowerCase()
+                            .includes(selectedApp.city.toLowerCase())
+                            ? `, ${selectedApp.city}`
+                            : ''
+                        }`
+                      : selectedApp.city || 'Not provided'}
                   </p>
                 </div>
 
@@ -1055,11 +1330,15 @@ export const AdminAdmissionsPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <span className="text-zinc-500 block">Selected Program</span>
-                      <span className="text-white font-bold">{selectedApp.interestedProgram}</span>
+                      <span className="text-white font-bold">
+                        {selectedApp.interestedProgram || 'Not specified'}
+                      </span>
                     </div>
                     <div>
                       <span className="text-zinc-500 block">Karate Experience</span>
-                      <span className="text-white font-bold">{selectedApp.karateExperience}</span>
+                      <span className="text-white font-bold">
+                        {selectedApp.karateExperience || 'Not specified'}
+                      </span>
                     </div>
                     <div>
                       <span className="text-zinc-500 block">Preferred Location</span>

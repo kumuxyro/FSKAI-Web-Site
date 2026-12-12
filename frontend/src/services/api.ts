@@ -732,17 +732,27 @@ export interface SubmitAdmissionResponse {
   fieldErrors?: Record<string, string>;
 }
 
+export interface AdmissionStatsCounts {
+  total: number;
+  new: number;
+  underReview: number;
+  onHold: number;
+  approved: number;
+  rejected: number;
+  contacted: number;
+}
+
 export interface AdmissionStatsResponse {
   success: boolean;
-  stats: {
-    total: number;
-    new: number;
-    underReview: number;
-    onHold: number;
-    approved: number;
-    rejected: number;
-    contacted: number;
-  };
+  stats: AdmissionStatsCounts;
+  database?: 'mongodb' | 'fallback';
+  databaseReason?: string;
+}
+
+export interface AdmissionListResponse extends PaginatedResponse<AdmissionApplicationRecord> {
+  stats?: AdmissionStatsCounts;
+  database?: 'mongodb' | 'fallback';
+  databaseReason?: string;
 }
 
 export interface AdmissionQueryOptions extends ApiQueryOptions {
@@ -752,7 +762,9 @@ export interface AdmissionQueryOptions extends ApiQueryOptions {
 }
 
 export interface AdmissionRealtimeEvent {
-  event: 'connected' | 'admission:created' | 'admission:updated' | 'admission:deleted';
+  event: 'connected' | 'mode' | 'admission:created' | 'admission:updated' | 'admission:deleted';
+  mode?: 'serverless' | 'sse';
+  pollIntervalMs?: number;
   id?: string;
   applicationId?: string;
   status?: AdmissionStatus;
@@ -784,21 +796,26 @@ export async function getAdmissionsApi(params: AdmissionQueryOptions = {}) {
   if (params.status) query.append('status', params.status);
   if (params.dateFrom) query.append('dateFrom', params.dateFrom);
   if (params.dateTo) query.append('dateTo', params.dateTo);
+  if (params.dateFrom || params.dateTo) {
+    query.append('tzOffset', String(new Date().getTimezoneOffset()));
+  }
   if (params.sort) query.append('sort', params.sort);
   if (params.page) query.append('page', params.page.toString());
   if (params.limit) query.append('limit', params.limit.toString());
-  return fetchWithAuth<PaginatedResponse<AdmissionApplicationRecord>>(
-    `/admin/admissions?${query.toString()}`
+  return fetchWithAuth<AdmissionListResponse>(
+    `/admin/admissions?${query.toString()}`,
+    { cache: 'no-store' }
   );
 }
 
 export async function getAdmissionStatsApi() {
-  return fetchWithAuth<AdmissionStatsResponse>('/admin/admissions/stats');
+  return fetchWithAuth<AdmissionStatsResponse>('/admin/admissions/stats', { cache: 'no-store' });
 }
 
 export async function getAdmissionByIdApi(id: string) {
   return fetchWithAuth<{ success: boolean; data: AdmissionApplicationRecord }>(
-    `/admin/admissions/${id}`
+    `/admin/admissions/${id}`,
+    { cache: 'no-store' }
   );
 }
 
@@ -806,17 +823,23 @@ export async function updateAdmissionApi(
   id: string,
   payload: { status?: AdmissionStatus; adminNotes?: string; statusNote?: string }
 ) {
-  return fetchWithAuth<{ success: boolean; message?: string; data: AdmissionApplicationRecord }>(
-    `/admin/admissions/${id}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }
-  );
+  return fetchWithAuth<{
+    success: boolean;
+    message?: string;
+    data: AdmissionApplicationRecord;
+    stats?: AdmissionStatsCounts;
+  }>(`/admin/admissions/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function deleteAdmissionApi(id: string) {
-  return fetchWithAuth<{ success: boolean; message?: string }>(`/admin/admissions/${id}`, {
+  return fetchWithAuth<{
+    success: boolean;
+    message?: string;
+    stats?: AdmissionStatsCounts;
+  }>(`/admin/admissions/${id}`, {
     method: 'DELETE',
   });
 }
@@ -824,23 +847,38 @@ export async function deleteAdmissionApi(id: string) {
 /**
  * Authenticated real-time Server-Sent Events subscription for Admin Admission updates.
  * Uses Authorization: Bearer header via streaming fetch (never exposes JWT in URLs)
- * with automatic exponential-backoff reconnect and caller sync hook.
+ * with automatic exponential-backoff reconnect on persistent servers and clean
+ * visibility-aware sync polling on stateless serverless deployments.
  */
 export function subscribeToAdmissionsStream(handlers: {
   onEvent: (payload: AdmissionRealtimeEvent) => void;
   onReconnect?: () => void;
+  onPollSync?: () => void;
 }): () => void {
   let closed = false;
   let hasConnectedOnce = false;
   let retryDelayMs = 2000;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
   let controller: AbortController | null = null;
+
+  const startServerlessPolling = (intervalMs = 8000) => {
+    if (closed || pollTimer) return;
+    const safeInterval = Math.max(5000, Math.min(30000, intervalMs));
+    pollTimer = setInterval(() => {
+      if (closed) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (!getAuthToken()) return;
+      handlers.onPollSync?.();
+    }, safeInterval);
+  };
 
   const connect = async () => {
     if (closed) return;
     const token = getAuthToken();
     if (!token) return;
 
+    let switchedToServerless = false;
     controller = new AbortController();
     try {
       const response = await fetch(`${API_BASE_URL}/admin/admissions/stream`, {
@@ -849,6 +887,7 @@ export function subscribeToAdmissionsStream(handlers: {
           Authorization: `Bearer ${token}`,
           Accept: 'text/event-stream',
         },
+        cache: 'no-store',
         signal: controller.signal,
       });
 
@@ -892,10 +931,16 @@ export function subscribeToAdmissionsStream(handlers: {
           if (dataLines.length > 0) {
             try {
               const parsed = JSON.parse(dataLines.join('\n'));
-              handlers.onEvent({
-                event: (parsed.event || eventName) as AdmissionRealtimeEvent['event'],
-                ...parsed,
-              });
+              const resolvedEvent = (parsed.event || eventName) as AdmissionRealtimeEvent['event'];
+              if (resolvedEvent === 'mode' && parsed.mode === 'serverless') {
+                switchedToServerless = true;
+                startServerlessPolling(parsed.pollIntervalMs || 8000);
+              } else {
+                handlers.onEvent({
+                  event: resolvedEvent,
+                  ...parsed,
+                });
+              }
             } catch {
               // Ignore malformed heartbeat/frame
             }
@@ -908,7 +953,7 @@ export function subscribeToAdmissionsStream(handlers: {
       // Fall through to safe reconnect if not explicitly closed
     }
 
-    if (!closed) {
+    if (!closed && !switchedToServerless) {
       reconnectTimer = setTimeout(() => {
         retryDelayMs = Math.min(15000, retryDelayMs * 2);
         connect();
@@ -921,6 +966,7 @@ export function subscribeToAdmissionsStream(handlers: {
   return () => {
     closed = true;
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (pollTimer) clearInterval(pollTimer);
     controller?.abort();
   };
 }

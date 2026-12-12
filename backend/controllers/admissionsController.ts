@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { dataStore } from '../store/jsonStore.js';
-import { isMongoConnected } from '../config/mongodb.js';
+import { isMongoConnected, getMongoStatus } from '../config/mongodb.js';
 import {
   AdmissionApplication,
   ADMISSION_STATUSES,
@@ -22,6 +22,16 @@ const DUPLICATE_WINDOW_MS = 2 * 60 * 1000; // 2 minutes accidental double-submit
 
 const ipRequestLog = new Map<string, number[]>();
 const recentSubmissionFingerprints = new Map<string, number>();
+
+export interface AdmissionStatsCounts {
+  total: number;
+  new: number;
+  underReview: number;
+  onHold: number;
+  approved: number;
+  rejected: number;
+  contacted: number;
+}
 
 function getClientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -71,13 +81,22 @@ function isValidDateOfBirth(dob: string): boolean {
   return parsed >= minDate && parsed <= now;
 }
 
-function parseIsoDateBoundary(raw: unknown, endOfDay: boolean): Date | null {
+function parseTzOffsetMinutes(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') return 0;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < -840 || parsed > 840) return 0;
+  return Math.trunc(parsed);
+}
+
+function parseIsoDateBoundary(raw: unknown, endOfDay: boolean, tzOffsetMinutes = 0): Date | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
   const suffix = endOfDay ? 'T23:59:59.999Z' : 'T00:00:00.000Z';
-  const parsed = new Date(`${trimmed}${suffix}`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  const baseUtc = new Date(`${trimmed}${suffix}`);
+  if (Number.isNaN(baseUtc.getTime())) return null;
+  // JS Date.getTimezoneOffset() returns (UTC - local) in minutes, so adding it converts local midnight to UTC
+  return new Date(baseUtc.getTime() + tzOffsetMinutes * 60 * 1000);
 }
 
 function generateApplicationId(): string {
@@ -86,18 +105,123 @@ function generateApplicationId(): string {
   return `FSKAI-${year}-${randomCode}`;
 }
 
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Canonical status normalizer used identically for stats, filters, and displayed records.
+ * Guarantees every genuine record (including legacy/lowercase/underscore/unknown statuses)
+ * maps deterministically to one of the 6 official statuses so:
+ *   Total === New + Under Review + On Hold + Approved + Rejected + Contacted
+ */
+export function normalizeAdmissionStatus(raw: unknown): AdmissionStatus {
+  if (typeof raw !== 'string') return 'NEW';
+  const cleaned = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  if (!cleaned || cleaned === 'NEW' || cleaned === 'PENDING' || cleaned === 'SUBMITTED' || cleaned === 'OPEN') {
+    return 'NEW';
+  }
+  if (
+    cleaned === 'UNDER REVIEW' ||
+    cleaned === 'UNDERREVIEW' ||
+    cleaned === 'REVIEW' ||
+    cleaned === 'REVIEWING' ||
+    cleaned === 'IN REVIEW'
+  ) {
+    return 'UNDER REVIEW';
+  }
+  if (
+    cleaned === 'ON HOLD' ||
+    cleaned === 'ONHOLD' ||
+    cleaned === 'HOLD' ||
+    cleaned === 'PAUSED' ||
+    cleaned === 'WAITLISTED' ||
+    cleaned === 'WAITLIST'
+  ) {
+    return 'ON HOLD';
+  }
+  if (
+    cleaned === 'APPROVED' ||
+    cleaned === 'ACCEPTED' ||
+    cleaned === 'ACTIVE' ||
+    cleaned === 'ENROLLED'
+  ) {
+    return 'APPROVED';
+  }
+  if (
+    cleaned === 'REJECTED' ||
+    cleaned === 'DECLINED' ||
+    cleaned === 'DENIED' ||
+    cleaned === 'CANCELLED' ||
+    cleaned === 'CANCELED'
+  ) {
+    return 'REJECTED';
+  }
+  if (
+    cleaned === 'CONTACTED' ||
+    cleaned === 'CALLED' ||
+    cleaned === 'FOLLOWED UP' ||
+    cleaned === 'FOLLOW UP'
+  ) {
+    return 'CONTACTED';
+  }
+
+  // Handle any unknown legacy status explicitly so total never disagrees with status breakdown
+  return 'UNDER REVIEW';
 }
 
-function normalizeStatusHistory(record: any): AdmissionStatusHistoryEntry[] {
+function resolveTimestampIso(value: unknown, fallbackValue?: unknown, objectId?: any): string {
+  const tryParse = (candidate: unknown): string | null => {
+    if (!candidate) return null;
+    if (candidate instanceof Date) {
+      return Number.isNaN(candidate.getTime()) ? null : candidate.toISOString();
+    }
+    if (typeof candidate === 'string' || typeof candidate === 'number') {
+      const d = new Date(candidate);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+    return null;
+  };
+
+  const primary = tryParse(value);
+  if (primary) return primary;
+
+  const secondary = tryParse(fallbackValue);
+  if (secondary) return secondary;
+
+  if (objectId && typeof objectId.getTimestamp === 'function') {
+    try {
+      const ts = objectId.getTimestamp();
+      if (ts instanceof Date && !Number.isNaN(ts.getTime())) {
+        return ts.toISOString();
+      }
+    } catch {
+      // Ignore ObjectId timestamp extraction errors
+    }
+  }
+
+  return new Date().toISOString();
+}
+
+function normalizeStatusHistory(
+  record: any,
+  canonicalStatus: AdmissionStatus,
+  submittedAtIso: string
+): AdmissionStatusHistoryEntry[] {
   if (Array.isArray(record?.statusHistory) && record.statusHistory.length > 0) {
-    return record.statusHistory;
+    return record.statusHistory.map((entry: any) => ({
+      status: normalizeAdmissionStatus(entry?.status),
+      changedAt: resolveTimestampIso(entry?.changedAt, submittedAtIso),
+      changedBy: typeof entry?.changedBy === 'string' && entry.changedBy.trim() ? entry.changedBy.trim() : 'System',
+      changedByEmail: typeof entry?.changedByEmail === 'string' ? entry.changedByEmail : '',
+      note: typeof entry?.note === 'string' ? entry.note : '',
+    }));
   }
   return [
     {
-      status: (record?.status || 'NEW') as AdmissionStatus,
-      changedAt: record?.submittedAt || record?.createdAt || new Date().toISOString(),
+      status: canonicalStatus,
+      changedAt: submittedAtIso,
       changedBy: 'Applicant Submission',
       changedByEmail: '',
       note: 'Application received',
@@ -105,12 +229,198 @@ function normalizeStatusHistory(record: any): AdmissionStatusHistoryEntry[] {
   ];
 }
 
-function normalizeApplicationRecord(raw: any): Record<string, any> {
+export function normalizeApplicationRecord(raw: any): Record<string, any> {
   if (!raw) return raw;
-  const json = typeof raw.toJSON === 'function' ? raw.toJSON() : { ...raw };
-  json.id = json.id || (raw._id ? String(raw._id) : '');
-  json.statusHistory = normalizeStatusHistory(json);
-  return json;
+  const plain = typeof raw.toJSON === 'function' ? raw.toJSON() : { ...raw };
+  const id = plain.id ? String(plain.id) : raw._id ? String(raw._id) : '';
+  const submittedAt = resolveTimestampIso(plain.submittedAt, plain.createdAt, raw._id);
+  const createdAt = resolveTimestampIso(plain.createdAt, submittedAt, raw._id);
+  const updatedAt = resolveTimestampIso(plain.updatedAt, createdAt, raw._id);
+
+  const rawStoredStatus = typeof plain.status === 'string' ? plain.status.trim() : '';
+  const canonicalStatus = normalizeAdmissionStatus(rawStoredStatus);
+
+  const studentFullName =
+    (typeof plain.studentFullName === 'string' && plain.studentFullName.trim()) ||
+    (typeof plain.fullName === 'string' && plain.fullName.trim()) ||
+    (typeof plain.name === 'string' && plain.name.trim()) ||
+    'Unnamed Applicant';
+
+  const applicationId =
+    (typeof plain.applicationId === 'string' && plain.applicationId.trim()) ||
+    (id ? `FSKAI-REC-${id.slice(-6).toUpperCase()}` : 'FSKAI-LEGACY');
+
+  const normalized: Record<string, any> = {
+    id,
+    applicationId,
+    studentFullName,
+    dateOfBirth: typeof plain.dateOfBirth === 'string' ? plain.dateOfBirth : '',
+    gender: typeof plain.gender === 'string' ? plain.gender : '',
+    parentGuardianName: typeof plain.parentGuardianName === 'string' ? plain.parentGuardianName : '',
+    contactNumber:
+      (typeof plain.contactNumber === 'string' && plain.contactNumber.trim()) ||
+      (typeof plain.phone === 'string' && plain.phone.trim()) ||
+      '',
+    whatsappNumber: typeof plain.whatsappNumber === 'string' ? plain.whatsappNumber : '',
+    email: typeof plain.email === 'string' ? plain.email : '',
+    residentialAddress: typeof plain.residentialAddress === 'string' ? plain.residentialAddress : '',
+    city: typeof plain.city === 'string' ? plain.city : '',
+    karateExperience: typeof plain.karateExperience === 'string' ? plain.karateExperience : '',
+    interestedProgram:
+      (typeof plain.interestedProgram === 'string' && plain.interestedProgram.trim()) ||
+      (typeof plain.program === 'string' && plain.program.trim()) ||
+      '',
+    preferredLocation:
+      (typeof plain.preferredLocation === 'string' && plain.preferredLocation.trim()) ||
+      (typeof plain.preferredBranch === 'string' && plain.preferredBranch.trim()) ||
+      '',
+    preferredSlot: typeof plain.preferredSlot === 'string' ? plain.preferredSlot : '',
+    additionalInfo:
+      (typeof plain.additionalInfo === 'string' && plain.additionalInfo) ||
+      (typeof plain.notes === 'string' && plain.notes) ||
+      '',
+    status: canonicalStatus,
+    statusHistory: normalizeStatusHistory(plain, canonicalStatus, submittedAt),
+    adminNotes: typeof plain.adminNotes === 'string' ? plain.adminNotes : '',
+    notificationStatus: plain.notificationStatus || {
+      emailSent: false,
+      whatsappSent: false,
+      note: '',
+    },
+    submittedAt,
+    createdAt,
+    updatedAt,
+  };
+
+  if (rawStoredStatus && rawStoredStatus.toUpperCase() !== canonicalStatus) {
+    normalized.legacyStatus = rawStoredStatus;
+  }
+
+  return normalized;
+}
+
+export function computeAdmissionStatsFromRecords(records: Record<string, any>[]): AdmissionStatsCounts {
+  const stats: AdmissionStatsCounts = {
+    total: 0,
+    new: 0,
+    underReview: 0,
+    onHold: 0,
+    approved: 0,
+    rejected: 0,
+    contacted: 0,
+  };
+
+  for (const record of records) {
+    const status = normalizeAdmissionStatus(record?.status);
+    stats.total += 1;
+    switch (status) {
+      case 'NEW':
+        stats.new += 1;
+        break;
+      case 'UNDER REVIEW':
+        stats.underReview += 1;
+        break;
+      case 'ON HOLD':
+        stats.onHold += 1;
+        break;
+      case 'APPROVED':
+        stats.approved += 1;
+        break;
+      case 'REJECTED':
+        stats.rejected += 1;
+        break;
+      case 'CONTACTED':
+        stats.contacted += 1;
+        break;
+    }
+  }
+
+  return stats;
+}
+
+function getSortableTimestamp(record: Record<string, any>): number {
+  const ts = new Date(record?.submittedAt || record?.createdAt || 0).getTime();
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
+function sortAdmissions(
+  records: Record<string, any>[],
+  sortDir: 1 | -1
+): Record<string, any>[] {
+  return [...records].sort((a, b) => {
+    const diff = getSortableTimestamp(a) - getSortableTimestamp(b);
+    if (diff !== 0) return diff * sortDir;
+    const idA = String(a.id || '');
+    const idB = String(b.id || '');
+    return idA.localeCompare(idB) * sortDir;
+  });
+}
+
+/**
+ * Single source of truth loader: fetches every genuine admission application from the
+ * exact same MongoDB collection (AdmissionApplication -> admissionapplications) or local fallback store.
+ */
+async function loadAllNormalizedAdmissions(): Promise<Record<string, any>[]> {
+  if (isMongoConnected()) {
+    const docs = await AdmissionApplication.find({}).lean();
+    return docs.map((doc: any) => normalizeApplicationRecord(doc));
+  }
+
+  const allRaw = await dataStore.find<any>(COLLECTION, {
+    status: 'all',
+    page: 1,
+    limit: 10000,
+    sortBy: 'submittedAt',
+    sortOrder: 'desc',
+  });
+  return (allRaw.data || []).map((rec: any) => normalizeApplicationRecord(rec));
+}
+
+export async function getAdmissionStatsSummary(recentLimit = 6): Promise<{
+  stats: AdmissionStatsCounts;
+  recentAdmissions: Record<string, any>[];
+}> {
+  const allRecords = await loadAllNormalizedAdmissions();
+  const sortedNewest = sortAdmissions(allRecords, -1);
+  return {
+    stats: computeAdmissionStatsFromRecords(allRecords),
+    recentAdmissions: sortedNewest.slice(0, Math.max(0, recentLimit)),
+  };
+}
+
+function matchesSearchQuery(record: Record<string, any>, rawSearch: string): boolean {
+  const q = rawSearch.toLowerCase();
+  const digitsQuery = rawSearch.replace(/\D/g, '');
+
+  const searchableStrings = [
+    record.studentFullName,
+    record.applicationId,
+    record.email,
+    record.contactNumber,
+    record.whatsappNumber,
+    record.city,
+    record.interestedProgram,
+    record.preferredLocation,
+    record.preferredSlot,
+    record.parentGuardianName,
+  ];
+
+  for (const field of searchableStrings) {
+    if (typeof field === 'string' && field.toLowerCase().includes(q)) {
+      return true;
+    }
+  }
+
+  // Also match phone/WhatsApp numbers regardless of spaces, dashes, or country code formatting
+  if (digitsQuery.length >= 3) {
+    const contactDigits = String(record.contactNumber || '').replace(/\D/g, '');
+    const whatsappDigits = String(record.whatsappNumber || '').replace(/\D/g, '');
+    if (contactDigits.includes(digitsQuery) || whatsappDigits.includes(digitsQuery)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -351,12 +661,27 @@ export const submitAdmissionApplication = async (req: Request, res: Response) =>
 /**
  * PROTECTED ADMIN SSE ENDPOINT: Real-time Admission Application Stream
  * Authenticated via Authorization: Bearer <JWT> header through requireAdminAuth middleware.
+ * On serverless deployments (Vercel), emits a clean mode signal so clients synchronize
+ * safely without holding open serverless function invocations.
  */
 export const streamAdminAdmissions = (req: AuthenticatedRequest, res: Response) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
+
+  if (process.env.VERCEL) {
+    res.write(
+      `event: mode\ndata: ${JSON.stringify({
+        event: 'mode',
+        mode: 'serverless',
+        pollIntervalMs: 8000,
+        timestamp: new Date().toISOString(),
+      })}\n\n`
+    );
+    return res.end();
+  }
+
+  res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
   const cleanup = admissionsRealtimeBus.addClient(res);
@@ -366,99 +691,70 @@ export const streamAdminAdmissions = (req: AuthenticatedRequest, res: Response) 
 };
 
 /**
- * PROTECTED ADMIN ENDPOINT: List all Admission Applications with search, status, date filter, sort & pagination
+ * PROTECTED ADMIN ENDPOINT: List all Admission Applications with search, status, date filter,
+ * sort, pagination, AND atomic statistics calculated from the exact same collection snapshot.
  */
 export const getAdmissions = async (req: Request, res: Response) => {
   try {
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
-    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : 'ALL';
+    const rawStatusParam = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const upperStatusParam = rawStatusParam.toUpperCase();
     const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim().toLowerCase() : 'newest';
     const sortDir: 1 | -1 = rawSort === 'oldest' ? 1 : -1;
-    const dateFrom = parseIsoDateBoundary(req.query.dateFrom, false);
-    const dateTo = parseIsoDateBoundary(req.query.dateTo, true);
-    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffset);
+    const dateFrom = parseIsoDateBoundary(req.query.dateFrom, false, tzOffsetMinutes);
+    const dateTo = parseIsoDateBoundary(req.query.dateTo, true, tzOffsetMinutes);
+    const requestedPage = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '10'), 10) || 10));
 
-    const validStatus =
-      rawStatus !== 'ALL' && ADMISSION_STATUSES.includes(rawStatus as AdmissionStatus)
-        ? rawStatus
+    const filterByStatus: AdmissionStatus | undefined =
+      upperStatusParam && upperStatusParam !== 'ALL'
+        ? normalizeAdmissionStatus(upperStatusParam)
         : undefined;
 
-    if (isMongoConnected()) {
-      const query: Record<string, any> = {};
-      if (validStatus) {
-        query.status = validStatus;
-      }
-      if (dateFrom || dateTo) {
-        query.submittedAt = {};
-        if (dateFrom) query.submittedAt.$gte = dateFrom;
-        if (dateTo) query.submittedAt.$lte = dateTo;
-      }
-      if (rawSearch) {
-        const escaped = escapeRegex(rawSearch);
-        query.$or = [
-          { studentFullName: { $regex: escaped, $options: 'i' } },
-          { contactNumber: { $regex: escaped, $options: 'i' } },
-          { whatsappNumber: { $regex: escaped, $options: 'i' } },
-          { applicationId: { $regex: escaped, $options: 'i' } },
-          { email: { $regex: escaped, $options: 'i' } },
-          { city: { $regex: escaped, $options: 'i' } },
-          { interestedProgram: { $regex: escaped, $options: 'i' } },
-        ];
-      }
+    // Fetch all genuine normalized records once from the exact same MongoDB collection / store
+    const allRecords = await loadAllNormalizedAdmissions();
+    const stats = computeAdmissionStatsFromRecords(allRecords);
 
-      const total = await AdmissionApplication.countDocuments(query);
-      const docs = await AdmissionApplication.find(query)
-        .sort({ submittedAt: sortDir, createdAt: sortDir })
-        .skip((page - 1) * limit)
-        .limit(limit);
+    let filtered = allRecords;
 
-      const data = docs.map((doc: any) => normalizeApplicationRecord(doc));
-
-      return res.status(200).json({
-        success: true,
-        data,
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 1,
-      });
+    if (filterByStatus) {
+      filtered = filtered.filter((item) => item.status === filterByStatus);
     }
 
-    // Local fallback store (supports search, status, dateFrom/dateTo, sort, pagination)
-    const allRaw = await dataStore.find<any>(COLLECTION, {
-      status: validStatus || 'all',
-      search: rawSearch,
-      page: 1,
-      limit: 5000,
-      sortBy: 'submittedAt',
-      sortOrder: sortDir === 1 ? 'asc' : 'desc',
-    });
-
-    let items = (allRaw.data || []).map((rec) => normalizeApplicationRecord(rec));
-
     if (dateFrom || dateTo) {
-      items = items.filter((item) => {
-        const ts = new Date(item.submittedAt || item.createdAt || '').getTime();
-        if (Number.isNaN(ts)) return false;
+      filtered = filtered.filter((item) => {
+        const ts = getSortableTimestamp(item);
+        if (!ts) return false;
         if (dateFrom && ts < dateFrom.getTime()) return false;
         if (dateTo && ts > dateTo.getTime()) return false;
         return true;
       });
     }
 
-    const total = items.length;
-    const totalPages = Math.ceil(total / limit) || 1;
-    const startIdx = (page - 1) * limit;
-    const paginated = items.slice(startIdx, startIdx + limit);
+    if (rawSearch) {
+      filtered = filtered.filter((item) => matchesSearchQuery(item, rawSearch));
+    }
+
+    const sorted = sortAdmissions(filtered, sortDir);
+    const total = sorted.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const effectivePage = Math.min(requestedPage, totalPages);
+    const startIdx = (effectivePage - 1) * limit;
+    const paginated = sorted.slice(startIdx, startIdx + limit);
+
+    const mongo = getMongoStatus();
 
     return res.status(200).json({
       success: true,
       data: paginated,
       total,
-      page,
+      page: effectivePage,
       limit,
       totalPages,
+      stats,
+      database: mongo.mode,
+      databaseReason: mongo.reason,
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -469,31 +765,19 @@ export const getAdmissions = async (req: Request, res: Response) => {
 };
 
 /**
- * PROTECTED ADMIN ENDPOINT: Admission Applications Dashboard Statistics (calculated strictly from DB)
+ * PROTECTED ADMIN ENDPOINT: Admission Applications Dashboard Statistics
+ * Uses the exact same collection loader and canonical status mapping as getAdmissions.
  */
 export const getAdmissionStats = async (_req: Request, res: Response) => {
   try {
-    const [total, newCount, underReview, onHold, approved, rejected, contacted] = await Promise.all([
-      dataStore.count(COLLECTION),
-      dataStore.count(COLLECTION, 'NEW'),
-      dataStore.count(COLLECTION, 'UNDER REVIEW'),
-      dataStore.count(COLLECTION, 'ON HOLD'),
-      dataStore.count(COLLECTION, 'APPROVED'),
-      dataStore.count(COLLECTION, 'REJECTED'),
-      dataStore.count(COLLECTION, 'CONTACTED'),
-    ]);
+    const { stats } = await getAdmissionStatsSummary(0);
+    const mongo = getMongoStatus();
 
     return res.status(200).json({
       success: true,
-      stats: {
-        total,
-        new: newCount,
-        underReview,
-        onHold,
-        approved,
-        rejected,
-        contacted,
-      },
+      stats,
+      database: mongo.mode,
+      databaseReason: mongo.reason,
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -548,29 +832,33 @@ export const updateAdmission = async (req: AuthenticatedRequest, res: Response) 
     let statusChanged = false;
 
     if (req.body?.status !== undefined) {
-      const normalizedStatus = String(req.body.status).trim().toUpperCase();
-      if (!ADMISSION_STATUSES.includes(normalizedStatus as AdmissionStatus)) {
+      const requestedRaw = String(req.body.status).trim().toUpperCase();
+      if (!ADMISSION_STATUSES.includes(requestedRaw as AdmissionStatus)) {
         return res.status(400).json({
           success: false,
           error: `Invalid status. Allowed values: ${ADMISSION_STATUSES.join(', ')}.`,
         });
       }
+      const normalizedStatus = requestedRaw as AdmissionStatus;
+      const rawStoredStatus = typeof oldRaw.status === 'string' ? oldRaw.status.trim() : '';
 
-      if (normalizedStatus !== oldRecord.status) {
-        statusChanged = true;
+      if (normalizedStatus !== oldRecord.status || rawStoredStatus !== normalizedStatus) {
+        statusChanged = normalizedStatus !== oldRecord.status;
         updatePayload.status = normalizedStatus;
-        const statusNote = sanitizeText(req.body?.statusNote, 400);
-        const nextHistory: AdmissionStatusHistoryEntry[] = [
-          ...normalizeStatusHistory(oldRecord),
-          {
-            status: normalizedStatus as AdmissionStatus,
-            changedAt: new Date().toISOString(),
-            changedBy: req.user?.name || 'Administrator',
-            changedByEmail: req.user?.email || '',
-            note: statusNote || `Status updated from ${oldRecord.status} to ${normalizedStatus}`,
-          },
-        ];
-        updatePayload.statusHistory = nextHistory;
+        if (statusChanged) {
+          const statusNote = sanitizeText(req.body?.statusNote, 400);
+          const nextHistory: AdmissionStatusHistoryEntry[] = [
+            ...normalizeStatusHistory(oldRecord, oldRecord.status, oldRecord.submittedAt),
+            {
+              status: normalizedStatus,
+              changedAt: new Date().toISOString(),
+              changedBy: req.user?.name || 'Administrator',
+              changedByEmail: req.user?.email || '',
+              note: statusNote || `Status updated from ${oldRecord.status} to ${normalizedStatus}`,
+            },
+          ];
+          updatePayload.statusHistory = nextHistory;
+        }
       }
     }
 
@@ -583,10 +871,12 @@ export const updateAdmission = async (req: AuthenticatedRequest, res: Response) 
 
     // Safe against duplicate / no-op status update requests
     if (Object.keys(updatePayload).length === 0) {
+      const { stats } = await getAdmissionStatsSummary(0);
       return res.status(200).json({
         success: true,
         message: 'No changes detected.',
         data: oldRecord,
+        stats,
       });
     }
 
@@ -598,6 +888,7 @@ export const updateAdmission = async (req: AuthenticatedRequest, res: Response) 
       });
     }
     const updated = normalizeApplicationRecord(updatedRaw);
+    const { stats } = await getAdmissionStatsSummary(0);
 
     let actionType = 'Update Admission Application';
     if (statusChanged) {
@@ -629,6 +920,7 @@ export const updateAdmission = async (req: AuthenticatedRequest, res: Response) 
       success: true,
       message: 'Admission application updated successfully.',
       data: updated,
+      stats,
     });
   } catch (error: any) {
     return res.status(500).json({
@@ -660,6 +952,8 @@ export const deleteAdmission = async (req: Request, res: Response) => {
       });
     }
 
+    const { stats } = await getAdmissionStatsSummary(0);
+
     await recordActivityLog({
       actionType: 'Delete Admission Application',
       module: 'Admission Applications',
@@ -681,6 +975,7 @@ export const deleteAdmission = async (req: Request, res: Response) => {
     return res.status(200).json({
       success: true,
       message: 'Admission application deleted successfully.',
+      stats,
     });
   } catch (error: any) {
     return res.status(500).json({

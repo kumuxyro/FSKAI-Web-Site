@@ -125,11 +125,57 @@ export const sanitizeMongoUri = (rawUri: string): string => {
   return `${scheme}://${encodedUserInfo}${hostsPart}${pathPart}${queryPart}`;
 };
 
-let connectInFlight: Promise<boolean> | null = null;
+export type MongoDiagnosticReason =
+  | 'connected'
+  | 'not_configured'
+  | 'malformed_uri'
+  | 'connection_failed';
 
-export const connectMongoDB = async (): Promise<boolean> => {
+let connectInFlight: Promise<boolean> | null = null;
+let lastFailedAttemptAt = 0;
+let lastDiagnostic: MongoDiagnosticReason = 'not_configured';
+let listenersAttached = false;
+const RETRY_COOLDOWN_MS = 5000;
+
+function attachConnectionListeners() {
+  if (listenersAttached) return;
+  listenersAttached = true;
+
+  mongoose.connection.on('connected', () => {
+    mongoConnected = true;
+    lastDiagnostic = 'connected';
+  });
+
+  mongoose.connection.on('disconnected', () => {
+    mongoConnected = false;
+    if (lastDiagnostic === 'connected') {
+      lastDiagnostic = 'connection_failed';
+    }
+  });
+
+  mongoose.connection.on('error', () => {
+    if (mongoose.connection.readyState !== 1) {
+      mongoConnected = false;
+      lastDiagnostic = 'connection_failed';
+    }
+  });
+}
+
+export const hasConfiguredMongoUri = (): boolean => {
+  const rawMongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
+  if (!rawMongoUri || isPlaceholderUri(rawMongoUri.trim())) return false;
+  const sanitized = sanitizeMongoUri(rawMongoUri);
+  return Boolean(
+    sanitized && (sanitized.startsWith('mongodb://') || sanitized.startsWith('mongodb+srv://'))
+  );
+};
+
+export const connectMongoDB = async (options?: { forceRetry?: boolean }): Promise<boolean> => {
+  attachConnectionListeners();
+
   if (mongoose.connection.readyState === 1) {
     mongoConnected = true;
+    lastDiagnostic = 'connected';
     return true;
   }
   if (connectInFlight) {
@@ -139,6 +185,7 @@ export const connectMongoDB = async (): Promise<boolean> => {
   const rawMongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
   if (!rawMongoUri || isPlaceholderUri(rawMongoUri.trim())) {
+    lastDiagnostic = 'not_configured';
     console.log('ℹ️ MONGODB_URI not configured or using default template. Operating in hybrid/local mode.');
     return false;
   }
@@ -146,7 +193,13 @@ export const connectMongoDB = async (): Promise<boolean> => {
   const mongoUri = sanitizeMongoUri(rawMongoUri);
 
   if (!mongoUri || (!mongoUri.startsWith('mongodb://') && !mongoUri.startsWith('mongodb+srv://'))) {
+    lastDiagnostic = 'malformed_uri';
     console.warn('ℹ️ MONGODB_URI appears incomplete or malformed. Operating in hybrid/local mode.');
+    return false;
+  }
+
+  // Respect brief cooldown after a failed connection attempt to avoid stalling every request
+  if (!options?.forceRetry && lastFailedAttemptAt > 0 && Date.now() - lastFailedAttemptAt < RETRY_COOLDOWN_MS) {
     return false;
   }
 
@@ -154,15 +207,22 @@ export const connectMongoDB = async (): Promise<boolean> => {
     try {
       mongoose.set('strictQuery', false);
       await mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: 5000,
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+        socketTimeoutMS: 30000,
+        maxPoolSize: 10,
       });
 
       mongoConnected = true;
+      lastDiagnostic = 'connected';
+      lastFailedAttemptAt = 0;
       console.log('✅ MongoDB Connected Successfully');
       return true;
     } catch (error: any) {
       console.warn('⚠️ MongoDB connection unavailable, continuing in local fallback mode:', error?.message || error);
       mongoConnected = false;
+      lastDiagnostic = 'connection_failed';
+      lastFailedAttemptAt = Date.now();
       return false;
     } finally {
       connectInFlight = null;
@@ -174,6 +234,19 @@ export const connectMongoDB = async (): Promise<boolean> => {
 
 export const isMongoConnected = (): boolean => {
   return mongoConnected && mongoose.connection.readyState === 1;
+};
+
+export const getMongoStatus = (): {
+  connected: boolean;
+  mode: 'mongodb' | 'fallback';
+  reason: MongoDiagnosticReason;
+} => {
+  const connected = isMongoConnected();
+  return {
+    connected,
+    mode: connected ? 'mongodb' : 'fallback',
+    reason: connected ? 'connected' : lastDiagnostic,
+  };
 };
 
 export default connectMongoDB;

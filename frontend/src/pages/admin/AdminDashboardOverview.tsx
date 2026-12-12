@@ -87,9 +87,22 @@ export const AdminDashboardOverview: React.FC = () => {
       onReconnect: () => {
         fetchStats({ silent: true });
       },
+      onPollSync: () => {
+        fetchStats({ silent: true });
+      },
     });
 
-    return () => unsubscribe();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchStats({ silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [fetchStats]);
 
   const handleQuickDraft = async (e: React.FormEvent) => {

@@ -2,18 +2,25 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import apiRoutes from './routes/api.js';
-import { connectMongoDB } from './config/mongodb.js';
+import { connectMongoDB, hasConfiguredMongoUri, isMongoConnected } from './config/mongodb.js';
 import { dataStore } from './store/jsonStore.js';
 import { ensureMediaSeeded } from './services/mediaRepository.js';
 import { ensurePermanentSuperAdmin } from './controllers/authController.js';
 
 let initPromise: Promise<void> | null = null;
+let mongoPostInitDone = false;
 
 export function initializeBackend(): Promise<void> {
+  // If MONGODB_URI is configured but connection dropped or failed transiently, allow a clean retry
+  if (initPromise && hasConfiguredMongoUri() && !isMongoConnected()) {
+    initPromise = null;
+  }
+
   if (!initPromise) {
     initPromise = (async () => {
       const connected = await connectMongoDB();
-      if (connected) {
+      if (connected && !mongoPostInitDone) {
+        mongoPostInitDone = true;
         await dataStore.normalizeMasterBeltRankInDb();
         await dataStore.cleanupSeededDemoApplications();
       }
